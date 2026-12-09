@@ -1,0 +1,48 @@
+# Woordvondst — ideeën en vervolgstappen
+
+Stand 9 december 2026: basisflow, WikiWoordenboek-import (192k lemma's), dagelijks level met XP/sterren en
+live op https://woorden.jellebol.nl.
+
+## Eerst oppakken
+
+1. **Woord van de dag repareren** — werkt niet goed (details nog te bepalen: geaccepteerde woorden, kleuren, invoer op mobiel?).
+2. **Back-ups buiten de VPS** — back-ups staan nu alleen op dezelfde server. Wekelijks een kopie naar de pc.
+   Woordenboek naar een apart SQLite-bestand, zodat een back-up van eigen woorden/voortgang < 1 MB is i.p.v. 35 MB.
+3. **Installeerbaar als app (PWA)** — icoon op beginscherm, schermvullend, sneller openen. Op Android tekst
+   **delen naar Woordvondst** vanuit e-reader/browser (Web Share Target) → direct het bewaarscherm.
+
+## Studie-ervaring
+
+- **Herkomst en verwante woorden op de kaart** — etymologie ("afgeleid van ketter", "Middelnederlands *lanc* + *moed*"),
+  synoniemen en verwante woorden. Data zit al in de kaikki-import, wordt nog niet opgeslagen/getoond.
+- **Eigen uitleg stimuleren** — markeer kaarten die nog de formele brontekst hebben; uitnodiging
+  "Leg het in je eigen woorden uit" (generation effect).
+- **Lastige woorden herkennen** — vaak vergeten → label, voorstel om uitleg te verduidelijken of een ezelsbruggetje toe
+  te voegen. Woorden die je in Koppelen verwart samen oefenen.
+- **Zelf een zin schrijven** — extra ronde: eigen zin met het woord, vergelijken met de voorbeeldzin, zelf beoordelen.
+- **Boeken als verzameling** — per boek de gevonden woorden; een boek-level spelen.
+- **Dagdoel instelbaar** — kort (3 min) / normaal (5) / lang (10).
+- **Statistieken** — aantal echt gekende woorden, retentie vs. doel (90%), woorden per maand.
+- **FSRS-parameters optimaliseren** — na een paar honderd beoordelingen de planning op jouw geheugen afstemmen
+  (optimizer van `fsrs`).
+- **Uitspraak en lettergrepen** — ket·te·rij, met audio uit WikiWoordenboek.
+
+## UI
+
+- **Vegen bij ophalen** — rechts = Wist ik, links = Opnieuw, met korte trilling.
+- **Lettergrootte-instelling** en optionele **avond-/leesmodus** (standaard blijft licht).
+- **Kalender en reeks op het startscherm**, niet alleen na afronden.
+- **Mijn woorden sorteren/filteren** op beheersing, boek of "lastig".
+
+## Techniek en onderhoud
+
+- **Woordenboek maandelijks bijwerken** — systemd-timer die de kaikki-dump downloadt en `import-wiktionary` draait.
+- **Exporteren** — CSV of Anki-deck.
+- **Slimmere meerkeuze-afleiders** — woorden uit hetzelfde onderwerp/register; zinvoller zodra de lijst groeit.
+- **Eén bron van waarheid** — lokaal en live zijn losse databases; voortaan live gebruiken
+  (overzetten kan met `tools/transfer_cards.py`).
+
+## Bewust geparkeerd
+
+- **Lokale AI voor makkelijkere uitleg** — VPS te klein (2 cores, 1,5 GB vrij). Haalbaar via de pc (RTX 5060):
+  vooraf makkelijke uitleg genereren met Ollama (bv. Gemma 3 4B) en naar de VPS sturen.
