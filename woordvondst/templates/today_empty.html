@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Vandaag · Woordvondst{% endblock %}
+{% block content %}
+{% if rank.xp %}{% include "_rank.html" %}{% endif %}
+<div class="empty done">
+  <div class="done-mark" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>
+  </div>
+  {% if total == 0 %}
+    <p class="empty-title">Nog geen level</p>
+    <p class="muted">Zoek een woord op en bewaar het. Vanaf morgen staat hier elke dag een level met jouw woorden.</p>
+    <a class="btn btn-primary" href="{{ url_for('main.lookup') }}">Woord opzoeken</a>
+  {% else %}
+    <p class="empty-title">Je eerste level komt morgen</p>
+    <p class="muted">
+      {{ new_waiting }} nieuw{{ 'e woorden staan' if new_waiting != 1 else ' woord staat' }} klaar.
+      Nieuwe woorden komen de dag na het bewaren voor het eerst terug.
+    </p>
+    <a class="btn btn-soft" href="{{ url_for('main.today', ook_nieuw=1) }}">Toch nu spelen</a>
+  {% endif %}
+</div>
+{% endblock %}

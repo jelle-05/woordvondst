@@ -43,6 +43,8 @@
     {% endif %}
 
     <dl class="facts">
+      <div><dt>Betekenis kennen</dt><dd><span class="mastery mastery-{{ card.mastery }}">{{ mastery_labels[card.mastery] }}</span></dd></div>
+      <div><dt>Zelf gebruiken</dt><dd>{% if card.fsrs_use %}<span class="mastery mastery-{{ card.mastery_use }}">{{ mastery_labels[card.mastery_use] }}</span>{% else %}<span class="muted small">start na eerste keer goed</span>{% endif %}</dd></div>
       <div><dt>Volgende keer</dt><dd>{{ card.due | due }}</dd></div>
       <div><dt>Geoefend</dt><dd>{{ reviews | length }}×</dd></div>
       <div><dt>Meerkeuze</dt><dd>{{ 'beschikbaar' if has_mc else 'alleen open vraag' }}</dd></div>
@@ -55,7 +57,7 @@
       <summary>Oefengeschiedenis</summary>
       <ul>
         {% for r in reviews %}
-          <li><span class="res res-{{ r.result }}">{{ {'wist':'Wist ik','opnieuw':'Opnieuw','hint_goed':'Goed na hint','hint_fout':'Fout na hint','gegokt':'Gegokt'}[r.result] }}</span>
+          <li><span class="res res-{{ r.result }}">{{ {'wist':'Wist ik','opnieuw':'Opnieuw','hint_goed':'Goed na hint','hint_fout':'Fout na hint','gegokt':'Gegokt','gebruik_goed':'Zelf gebruikt','gebruik_hint':'Gebruikt met hint','gebruik_fout':'Niet gevonden'}.get(r.result, r.result) }}</span>
               <span class="muted small">{{ r.reviewed_at[:10] }}</span></li>
         {% endfor %}
       </ul>

@@ -1,7 +1,9 @@
 from flask import (Blueprint, abort, flash, jsonify, redirect, render_template, request,
                    url_for)
 
-from . import srs
+import random
+
+from . import level, srs
 from .auth import login_required
 from .db import get_db, jdump, jload, norm
 from .options import options_for
@@ -31,13 +33,28 @@ def due_filter(value):
     return srs.describe_due(value)
 
 
+@bp.app_template_filter("mastery")
+def mastery_filter(fsrs_json):
+    return srs.mastery(fsrs_json)
+
+
 @bp.app_context_processor
 def nav_counts():
+    """Badge op 'Vandaag': staat het level van vandaag nog open?"""
     try:
-        n = get_db().execute("SELECT COUNT(*) FROM cards WHERE due <= ?", (srs.iso(srs.now_utc()),)).fetchone()[0]
+        db = get_db()
+        day = db.execute("SELECT completed_at FROM days WHERE date = ?", (srs.local_date(),)).fetchone()
+        if day and day["completed_at"]:
+            n = 0
+        else:
+            now = srs.iso(srs.now_utc())
+            n = db.execute("SELECT COUNT(*) FROM cards WHERE due <= ? OR (due_use != '' AND due_use <= ?)",
+                           (now, now)).fetchone()[0]
+            if not n and db.execute("SELECT 1 FROM reviews LIMIT 1").fetchone():
+                n = 1   # er is altijd een dagelijks level zodra je iets geoefend hebt
     except Exception:
         n = 0
-    return {"due_count": n, "pos_labels": POS_LABELS}
+    return {"due_count": n, "pos_labels": POS_LABELS, "mastery_labels": dict(srs.MASTERY)}
 
 
 # ---------------------------------------------------------------- Opzoeken
@@ -232,6 +249,9 @@ def card(card_id):
     ).fetchall()
     edit = request.args.get("bewerk") == "1" or request.method == "POST"
     data = dict(row)
+    has_meaning = any(r["track"] == "betekenis" for r in reviews)
+    data["mastery"] = srs.mastery(row["fsrs"], has_meaning)
+    data["mastery_use"] = srs.mastery(row["fsrs_use"], bool(row["fsrs_use"]) and any(r["track"] == "gebruik" for r in reviews))
     data["options"] = jload(row["options"])
     data["labels"] = jload(row["labels"])
     has_mc = options_for(row, 0) is not None
@@ -253,70 +273,72 @@ def delete_card(card_id):
     return redirect(url_for("main.words"))
 
 
-# ---------------------------------------------------------------- Vandaag
+# ---------------------------------------------------------------- Vandaag (dagelijks level)
 
 @bp.route("/vandaag")
 @login_required
 def today():
-    db = get_db()
-    now = srs.now_utc()
-    include_new = request.args.get("ook_nieuw") == "1"
-    cutoff = srs.iso(now)
-    row = db.execute("SELECT * FROM cards WHERE due <= ? ORDER BY due, id LIMIT 1", (cutoff,)).fetchone()
-    if row is None and include_new:
-        row = db.execute(
-            """SELECT * FROM cards WHERE due <= ? AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.card_id = cards.id)
-               ORDER BY created_at, id LIMIT 1""",
-            (srs.iso(srs.start_of_tomorrow(now)),),
-        ).fetchone()
-    learn_ahead = False
-    if row is None:
-        row = db.execute(
-            "SELECT * FROM cards WHERE due <= ? ORDER BY due LIMIT 1", (srs.iso(now + srs.LEARN_AHEAD),)
-        ).fetchone()
-        learn_ahead = row is not None
+    date = srs.local_date()
+    rank = level.rank_info()
+    if request.args.get("extra") == "1":
+        plan = level.build_extra(seed=random.randrange(1 << 30))
+        return render_template("today.html", plan=level.public_plan(plan), state={}, rank=rank, extra=True)
 
-    midnight = srs.start_of_tomorrow(now) - srs.timedelta(days=1)
-    done_today = db.execute("SELECT COUNT(*) FROM reviews WHERE reviewed_at >= ?", (srs.iso(midnight),)).fetchone()[0]
-    remaining = db.execute("SELECT COUNT(*) FROM cards WHERE due <= ?", (cutoff,)).fetchone()[0]
-
+    row = level.get_or_create_day(date, include_new=request.args.get("ook_nieuw") == "1")
     if row is None:
+        db = get_db()
+        now = srs.now_utc()
         new_waiting = db.execute(
-            """SELECT COUNT(*) FROM cards WHERE due <= ? AND NOT EXISTS
-               (SELECT 1 FROM reviews r WHERE r.card_id = cards.id)""",
-            (srs.iso(srs.start_of_tomorrow(now)),),
+            "SELECT COUNT(*) FROM cards WHERE NOT EXISTS (SELECT 1 FROM reviews r WHERE r.card_id = cards.id)"
         ).fetchone()[0]
-        nxt = db.execute("SELECT due FROM cards ORDER BY due LIMIT 1").fetchone()
         total = db.execute("SELECT COUNT(*) FROM cards").fetchone()[0]
-        return render_template("today_done.html", done_today=done_today, new_waiting=new_waiting,
-                               next_due=nxt["due"] if nxt else None, total=total)
+        nxt = db.execute("SELECT due FROM cards WHERE due > ? ORDER BY due LIMIT 1", (srs.iso(now),)).fetchone()
+        return render_template("today_empty.html", total=total, new_waiting=new_waiting,
+                               next_due=nxt["due"] if nxt else None, rank=rank)
+    if row["completed_at"]:
+        return render_template(
+            "level_done.html", day=row, rank=rank, cal=level.month_calendar(date),
+            streak=level.streak_of_stars(date), state=jload(row["state"], {}), plan=jload(row["plan"], {}),
+        )
+    return render_template("today.html", plan=level.public_plan(jload(row["plan"], {})),
+                           state=jload(row["state"], {}), rank=rank, extra=False)
 
-    card = dict(row)
-    card["labels"] = jload(row["labels"])
-    reps = db.execute("SELECT COUNT(*) FROM reviews WHERE card_id = ?", (row["id"],)).fetchone()[0]
-    options = options_for(row, seed=row["id"] * 31 + reps)
-    return render_template("today.html", card=card, options=options, done_today=done_today,
-                           remaining=max(remaining, 1), is_new=reps == 0, learn_ahead=learn_ahead,
-                           include_new=include_new)
+
+def _json_error(msg, code=400):
+    return jsonify({"ok": False, "error": msg}), code
 
 
-@bp.route("/vandaag/<int:card_id>", methods=["POST"])
+@bp.route("/api/level/answer", methods=["POST"])
 @login_required
-def review(card_id):
-    db = get_db()
-    row = db.execute("SELECT * FROM cards WHERE id = ?", (card_id,)).fetchone()
-    result = request.form.get("result", "")
-    if not row or result not in srs.RESULTS:
-        abort(400)
-    fsrs_json, due, mode, rating = srs.review(row["fsrs"], result)
-    now = srs.iso(srs.now_utc())
-    db.execute("UPDATE cards SET fsrs = ?, due = ? WHERE id = ?", (fsrs_json, due, card_id))
-    db.execute(
-        "INSERT INTO reviews (card_id, reviewed_at, mode, result, rating, answer_text, due_after) VALUES (?,?,?,?,?,?,?)",
-        (card_id, now, mode, result, rating, request.form.get("answer", "")[:2000], due),
-    )
-    db.commit()
-    return redirect(url_for("main.today", ook_nieuw=request.form.get("ook_nieuw") or None))
+def api_answer():
+    payload = request.get_json(silent=True) or {}
+    try:
+        if payload.get("extra"):
+            if payload.get("round") in ("omgekeerd", "invul"):
+                return jsonify(level.check_extra(payload))
+            return jsonify({"ok": True, "gained": 0})
+        return jsonify(level.answer(srs.local_date(), payload))
+    except (ValueError, KeyError, TypeError) as e:
+        return _json_error(str(e))
+
+
+@bp.route("/api/level/wordle", methods=["POST"])
+@login_required
+def api_wordle():
+    payload = request.get_json(silent=True) or {}
+    try:
+        return jsonify(level.wordle_guess(srs.local_date(), payload.get("guess", "")))
+    except (ValueError, TypeError) as e:
+        return _json_error(str(e))
+
+
+@bp.route("/api/level/finish", methods=["POST"])
+@login_required
+def api_finish():
+    try:
+        return jsonify({"ok": True, **level.finish(srs.local_date())})
+    except (TypeError, KeyError):
+        return _json_error("Geen level voor vandaag.")
 
 
 # ---------------------------------------------------------------- Mijn woorden

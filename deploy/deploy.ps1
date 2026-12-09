@@ -15,6 +15,7 @@ try {
     ssh $Server @'
 set -e
 cd /opt/woordvondst
+[ -f data/woordvondst.sqlite ] && sudo -u woordvondst app/deploy/backup.sh   # altijd eerst een back-up
 rm -rf app.new && mkdir app.new && tar -xzf /tmp/woordvondst-deploy.tgz -C app.new
 mkdir -p app.new/instance
 rm -rf app.old && mv app app.old && mv app.new app

@@ -19,7 +19,8 @@
       <li>
         <a href="{{ url_for('main.card', card_id=c.id) }}">
           <span class="wl-word">{{ c.word }}</span>
-          <span class="wl-due">{{ c.due | due }}</span>
+          {% set m = c.fsrs | mastery %}
+          <span class="mastery mastery-{{ m }}">{{ mastery_labels[m] }}</span>
           <span class="wl-def">{{ c.definition }}</span>
           {% if c.book %}<span class="wl-book">{{ c.book }}</span>{% endif %}
         </a>

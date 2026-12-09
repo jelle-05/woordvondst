@@ -1,0 +1,14 @@
+{# Rang + XP-balk. Verwacht: rank #}
+<div class="rank" data-rank>
+  <div class="rank-top">
+    <span class="rank-badge" aria-hidden="true">{{ rank.level }}</span>
+    <span class="rank-name" data-rank-name>{{ rank.name }}</span>
+    <span class="rank-xp"><b data-rank-xp>{{ rank.xp }}</b> XP</span>
+  </div>
+  <div class="rank-bar" role="progressbar" aria-valuenow="{{ rank.pct }}" aria-valuemin="0" aria-valuemax="100">
+    <span data-rank-bar style="width: {{ rank.pct }}%"></span>
+  </div>
+  {% if rank.next_name %}
+    <p class="rank-next" data-rank-next>Nog {{ rank.to_next }} XP tot {{ rank.next_name }}</p>
+  {% endif %}
+</div>

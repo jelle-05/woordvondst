@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Level gehaald · Woordvondst{% endblock %}
+{% block content %}
+<section class="done-card">
+  <p class="done-kicker">Level van vandaag gehaald</p>
+  <div class="stars stars-lg" aria-label="{{ day.stars }} van 3 sterren">
+    {% for i in range(3) %}<span class="star {{ 'is-on' if i < day.stars }}" style="--i: {{ i }}">★</span>{% endfor %}
+  </div>
+  <p class="done-xp">+{{ day.xp }} XP vandaag</p>
+  {% set w = state.get('wordle', {}) %}
+  {% if plan.wordle %}
+    <p class="muted small">Woord van de dag: <b>{{ plan.wordle.word }}</b>
+      {% if w.get('solved') %}geraden in {{ w.guesses | length }} {{ 'poging' if w.guesses | length == 1 else 'pogingen' }}{% else %}niet geraden{% endif %}</p>
+  {% endif %}
+  {% if streak > 1 %}<p class="streak">{{ streak }} dagen op rij</p>{% endif %}
+</section>
+
+{% include "_rank.html" %}
+
+<section class="calendar">
+  <h2 class="cal-title">{{ cal.title }}</h2>
+  <div class="cal-grid">
+    {% for d in ['ma','di','wo','do','vr','za','zo'] %}<span class="cal-head">{{ d }}</span>{% endfor %}
+    {% for week in cal.weeks %}{% for d in week %}
+      <span class="cal-day {{ 'is-out' if not d.in_month }} {{ 'is-today' if d.today }} {{ 'has-stars' if d.stars }}">
+        <span class="cal-num">{{ d.day }}</span>
+        {% if d.stars %}<span class="cal-stars">{{ '★' * d.stars }}</span>{% endif %}
+      </span>
+    {% endfor %}{% endfor %}
+  </div>
+</section>
+
+<div class="bottom-action">
+  <a class="btn btn-soft btn-block" href="{{ url_for('main.today', extra=1) }}">Extra oefenen</a>
+</div>
+{% endblock %}

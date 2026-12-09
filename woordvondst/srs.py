@@ -30,6 +30,15 @@ RESULTS = {
     "gegokt": ("hint", Rating.Again),
 }
 
+# Tweede spoor: actief gebruik (betekenis -> woord typen, invulzin). Eigen FSRS-kaart per woord.
+USE_RESULTS = {
+    "gebruik_goed": Rating.Good,    # zonder hint goed getypt
+    "gebruik_hint": Rating.Hard,    # goed na hint of met één tikfout
+    "gebruik_fout": Rating.Again,
+}
+
+MASTERY = [("nieuw", "Nieuw"), ("lerend", "Lerend"), ("bekend", "Bekend"), ("meester", "Meester")]
+
 
 def now_utc() -> datetime:
     return datetime.now(timezone.utc)
@@ -65,6 +74,45 @@ def review(fsrs_json: str, result: str, when: datetime | None = None):
     card = Card.from_json(fsrs_json)
     card, _log = scheduler.review_card(card, rating, when or now_utc())
     return card.to_json(), iso(card.due), mode, int(rating)
+
+
+def review_use(fsrs_json: str, result: str, when: datetime | None = None):
+    rating = USE_RESULTS[result]
+    card = Card.from_json(fsrs_json)
+    card, _log = scheduler.review_card(card, rating, when or now_utc())
+    return card.to_json(), iso(card.due), int(rating)
+
+
+def is_success(result: str) -> bool:
+    return result in ("wist", "hint_goed", "gebruik_goed", "gebruik_hint")
+
+
+def retrievability(fsrs_json: str, now: datetime | None = None) -> float:
+    try:
+        return scheduler.get_card_retrievability(Card.from_json(fsrs_json), now or now_utc())
+    except Exception:
+        return 0.0
+
+
+def mastery(fsrs_json: str | None, reviewed: bool = True) -> str:
+    """Woordbeheersing uit de FSRS-stabiliteit (in dagen)."""
+    if not fsrs_json or not reviewed:
+        return "nieuw"
+    try:
+        s = Card.from_json(fsrs_json).stability
+    except Exception:
+        return "nieuw"
+    if not s:
+        return "nieuw"
+    if s < 3:
+        return "lerend"
+    if s < 21:
+        return "bekend"
+    return "meester"
+
+
+def local_date(now: datetime | None = None) -> str:
+    return (now or now_utc()).astimezone(TZ).date().isoformat()
 
 
 def describe_due(due_iso: str, now: datetime | None = None) -> str:

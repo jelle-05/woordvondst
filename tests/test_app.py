@@ -72,16 +72,18 @@ def test_full_flow(app, client):
     assert r.status_code == 302
     card_id = int(r.headers["Location"].rsplit("/", 1)[1])
 
-    # Nieuw: pas morgen, maar 'toch nu oefenen' kan
-    assert "Toch nu oefenen" in client.get("/vandaag").get_data(as_text=True)
+    # Nieuw: pas morgen, maar 'toch nu spelen' kan
+    assert "Toch nu spelen" in client.get("/vandaag").get_data(as_text=True)
     html = client.get("/vandaag?ook_nieuw=1").get_data(as_text=True)
-    assert "ketterij" in html and "Toon opties" in html  # handmatige opties uit demoset
+    assert "plan-data" in html and '"ketterij"' in html and '"correct": true' in html  # demo-opties
 
     # Bewaard als tweede betekenis -> waarschuwing
     assert "al bewaard" in client.get(f"/bewaar/{entry}").get_data(as_text=True)
 
     # Oefenen: goed na hint = Hard
-    client.post(f"/vandaag/{card_id}", data={"csrf": csrf(client), "result": "hint_goed", "ook_nieuw": "1"})
+    r = client.post("/api/level/answer", json={"round": "ophalen", "id": card_id, "result": "hint_goed"},
+                    headers={"X-CSRF": csrf(client)})
+    assert r.get_json()["ok"]
     with app.app_context():
         db = get_db()
         rev = db.execute("SELECT * FROM reviews WHERE card_id=?", (card_id,)).fetchone()

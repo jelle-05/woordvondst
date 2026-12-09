@@ -29,6 +29,13 @@ def init_db():
     cols = {r[1] for r in db.execute("PRAGMA table_info(dict_entries)")}
     if cols and "example" not in cols:
         db.execute("ALTER TABLE dict_entries ADD COLUMN example TEXT NOT NULL DEFAULT ''")
+    cols = {r[1] for r in db.execute("PRAGMA table_info(cards)")}
+    for col in ("fsrs_use", "due_use"):
+        if cols and col not in cols:
+            db.execute(f"ALTER TABLE cards ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
+    cols = {r[1] for r in db.execute("PRAGMA table_info(reviews)")}
+    if cols and "track" not in cols:
+        db.execute("ALTER TABLE reviews ADD COLUMN track TEXT NOT NULL DEFAULT 'betekenis'")
     db.executescript(schema)
 
 
