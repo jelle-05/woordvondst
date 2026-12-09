@@ -24,7 +24,7 @@ venv/bin/pip install -q -r app/requirements.txt
 systemctl restart woordvondst
 sleep 2
 systemctl is-active woordvondst
-curl -s -o /dev/null -w "login: %{http_code}\n" http://127.0.0.1:8095/login
+curl -s -o /dev/null -w 'login: %{http_code}\n' http://127.0.0.1:8095/login
 '@
     if ($LASTEXITCODE) { throw "deploy op de server mislukt" }
 } finally {

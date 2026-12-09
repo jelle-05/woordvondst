@@ -139,7 +139,7 @@ cd app && sudo -u woordvondst env $(cat /etc/woordvondst.env | xargs) ../venv/bi
 
 ## Back-ups
 
-- Automatisch: elke nacht om 03:15 een consistente kopie (`sqlite3`-backup-API, veilig tijdens gebruik) als
+- Automatisch: elke nacht om 03:15 een consistente, gecontroleerde kopie (`sqlite3 .backup` + `integrity_check`) als
   `/opt/woordvondst/backups/woordvondst-JJJJ-MM-DD.sqlite.gz`; 14 dagen bewaard.
 - Handmatig: `sudo -u woordvondst /opt/woordvondst/app/deploy/backup.sh`
 - Naar je pc halen: `scp root@82.165.48.35:/opt/woordvondst/backups/woordvondst-2026-12-09.sqlite.gz .`
