@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+instance/
+.env
+backups/
+*.sqlite
+*.sqlite-*
+data/raw/

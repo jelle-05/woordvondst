@@ -1,0 +1,21 @@
+[Unit]
+Description=Woordvondst (Flask via gunicorn)
+After=network.target
+
+[Service]
+User=woordvondst
+Group=woordvondst
+WorkingDirectory=/opt/woordvondst/app
+EnvironmentFile=/etc/woordvondst.env
+ExecStart=/opt/woordvondst/venv/bin/gunicorn --workers 2 --bind 127.0.0.1:8095 --access-logfile - wsgi:app
+Restart=on-failure
+RestartSec=3
+# Afscherming
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/woordvondst/data /opt/woordvondst/backups /opt/woordvondst/app/instance
+
+[Install]
+WantedBy=multi-user.target

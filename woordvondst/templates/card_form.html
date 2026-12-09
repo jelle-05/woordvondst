@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ card.word or 'Nieuwe kaart' }} bewaren · Woordvondst{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('main.lookup', q=card.word) if card.word else url_for('main.lookup') }}">← Terug</a>
+
+{% if mode == 'save' %}
+  <h1 class="headword">{{ card.word }}</h1>
+  <p class="muted">{{ card.pos | pos }}</p>
+{% else %}
+  <h1 class="title">Zelf een kaart maken</h1>
+{% endif %}
+
+{% if same_sense %}
+  <div class="notice">
+    <p>Deze betekenis heb je al bewaard.</p>
+    <a class="btn btn-soft" href="{{ url_for('main.card', card_id=same_sense[0].id) }}">Bestaande kaart openen</a>
+  </div>
+{% elif existing %}
+  <div class="notice">
+    <p>Je hebt “{{ card.word }}” al met een andere betekenis bewaard.</p>
+    <a class="btn btn-soft" href="{{ url_for('main.card', card_id=existing[0].id) }}">Bestaande kaart openen</a>
+  </div>
+{% endif %}
+
+<form method="post" class="stack card-form">
+  {% include "_card_fields.html" %}
+  <div class="bottom-action">
+    <button class="btn btn-primary btn-block">
+      {% if existing %}Bewaar als {{ 'extra kaart' if same_sense else 'tweede betekenis' }}{% else %}Bewaren{% endif %}
+    </button>
+  </div>
+</form>
+{% endblock %}

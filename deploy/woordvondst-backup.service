@@ -1,0 +1,9 @@
+[Unit]
+Description=Woordvondst SQLite-back-up
+
+[Service]
+Type=oneshot
+User=woordvondst
+EnvironmentFile=/etc/woordvondst.env
+WorkingDirectory=/opt/woordvondst/app
+ExecStart=/opt/woordvondst/app/deploy/backup.sh

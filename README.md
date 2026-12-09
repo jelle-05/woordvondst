@@ -1,0 +1,143 @@
+# Woordvondst
+
+Persoonlijke webapp voor woorden die je tijdens het lezen tegenkomt: opzoeken, bewaren met je eigen uitleg en boekzin,
+en oefenen met spaced repetition (FSRS, 90% gewenste retentie). Flask + SQLite, geen externe diensten tijdens gebruik.
+
+Zie `PROJECT_BRIEF.md` voor de opdracht en de ontwerpkeuzes hieronder.
+
+## Lokaal starten (Windows / PowerShell)
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\pip install -r requirements.txt
+Copy-Item .env.example .env
+.\.venv\Scripts\python -c "import secrets; print(secrets.token_hex(32))"   # -> WOORDVONDST_SECRET_KEY in .env
+.\.venv\Scripts\flask --app woordvondst hash-password                      # -> WOORDVONDST_PASSWORD_HASH in .env (tussen '...')
+.\.venv\Scripts\flask --app woordvondst run --host 0.0.0.0                 # http://localhost:5000
+```
+
+- De database komt in `instance/woordvondst.sqlite`. De demoset (`data/demo_dictionary.json`) wordt bij de eerste start
+  automatisch geïmporteerd.
+- Op je telefoon (zelfde wifi): `http://<ip-van-je-pc>:5000`.
+- Nieuwe kaarten verschijnen de dag na het bewaren in **Vandaag**. Direct proberen: op het lege Vandaag-scherm
+  **Toch nu oefenen**, of `flask --app woordvondst demo-cards` zet vijf demowoorden klaar die nu al aan de beurt zijn.
+- Tests: `.\.venv\Scripts\python -m pytest -q`
+
+## Hoe het werkt
+
+| Scherm | Wat |
+|---|---|
+| **Opzoeken** | Zoeken op lemma of verbogen vorm (`ketterijen` → `ketterij`), suggesties tijdens typen, kies de betekenis die past. Niet gevonden → zelf een kaart maken. |
+| **Bewaren** | Brondefinitie staat vooringevuld als *Mijn uitleg* (aanpasbaar); de originele brontekst blijft apart bewaard. Boek (onthoudt het vorige), boekzin, en tik het woord in de zin aan zoals het daar staat. Al bewaard → bestaande kaart openen of bewust een tweede betekenis bewaren. |
+| **Vandaag** | Eén kaart tegelijk. Eerst zelf ophalen (typen mag), dan **Toon betekenis** → **Wist ik / Opnieuw**. Of **Toon opties** (4 keuzes). |
+| **Mijn woorden** | Zoeken in woord, uitleg, boek en zin; kaart openen en bewerken. Bewerken raakt planning en geschiedenis niet. |
+
+### Planning (FSRS)
+
+| Wat je doet | FSRS-rating | Effect |
+|---|---|---|
+| Zelf opgehaald + **Wist ik** | Good | normaal interval |
+| **Opnieuw** | Again | komt na ±10 minuten terug in dezelfde sessie, daarna kort interval |
+| Goed gekozen na **Toon opties** | Hard | geslaagd, maar duidelijk korter interval: herkennen ≠ zelf ophalen |
+| Fout gekozen, **Ik weet het niet** na opties, of **Gegokt** | Again | als vergeten |
+
+Nieuwe kaarten komen de dag na het bewaren voor het eerst terug (een korte pauze maakt het eerste ophalen nuttiger).
+Er is geen verplicht meerkeuzetraject: de hint is altijd optioneel.
+
+### Meerkeuze zonder AI
+
+1. Handmatig vastgezette afleiders op de kaart (de demoset heeft gecontroleerde opties per betekenis).
+2. Anders automatisch: definities van andere woorden met dezelfde woordsoort, eerst uit je eigen kaarten, dan uit het
+   woordenboek. Uitgesloten: hetzelfde woord, synoniemen volgens de bron, definities die veel inhoudswoorden delen met
+   het juiste antwoord, en sterk afwijkende lengtes.
+3. Geen drie veilige afleiders → geen **Toon opties**, alleen de open vraag.
+
+### Boekzin en invulzinnen (volgende stap)
+
+Bij het bewaren tik je het woord aan zoals het in de zin staat (`sentence_form`). Daardoor is de uitsparing altijd
+correct, ook bij verbogen vormen. Invulzinnen worden een aparte "gebruik"-kaart met een eigen FSRS-planning, naast de
+"betekenis"-kaart; het antwoord wordt goedgerekend tegen lemma + alle vormen uit het woordenboek + eigen varianten.
+
+## Woordenboek
+
+De demoset is met de hand geschreven (bron: "Demoset (handgeschreven)"). De volgende stap is de import van het
+Nederlandstalige WikiWoordenboek (licentie CC BY-SA; bron en link worden per definitie getoond). Het importformaat is
+dat van `data/demo_dictionary.json`; importeren met:
+
+```bash
+flask --app woordvondst import-dict pad/naar/woordenboek.json --replace-source "WikiWoordenboek"
+```
+
+## Deploy op de VPS (Plesk + Apache, systemd)
+
+Op de server draait Plesk met Apache op 80/443. Woordvondst draait als gewone systemd-service (gunicorn op
+`127.0.0.1:8095`); Apache in Plesk is de reverse proxy en regelt HTTPS. Geen Docker nodig.
+
+**1. Eenmalig op de server**
+
+```bash
+adduser --system --group --home /opt/woordvondst woordvondst
+mkdir -p /opt/woordvondst/{app/instance,data,backups}
+python3 -m venv /opt/woordvondst/venv
+```
+
+**2. Code kopiëren** (vanaf Windows; zonder `.venv`, `instance`, `.env`):
+
+```powershell
+tar -czf woordvondst.tgz --exclude=.venv --exclude=instance --exclude=.env --exclude=.git --exclude=__pycache__ .
+scp woordvondst.tgz root@82.165.48.35:/tmp/
+ssh root@82.165.48.35 "tar -xzf /tmp/woordvondst.tgz -C /opt/woordvondst/app && chown -R woordvondst: /opt/woordvondst && /opt/woordvondst/venv/bin/pip install -q -r /opt/woordvondst/app/requirements.txt"
+```
+
+**3. Configuratie** in `/etc/woordvondst.env` (rechten `600`, eigenaar root):
+
+```
+WOORDVONDST_SECRET_KEY=<lange willekeurige string>
+WOORDVONDST_PASSWORD_HASH=<uitvoer van hash-password, zonder aanhalingstekens>
+WOORDVONDST_SECURE_COOKIE=1
+WOORDVONDST_DB=/opt/woordvondst/data/woordvondst.sqlite
+```
+
+**4. Service en back-up activeren**
+
+```bash
+cp /opt/woordvondst/app/deploy/woordvondst*.{service,timer} /etc/systemd/system/
+chmod +x /opt/woordvondst/app/deploy/backup.sh
+systemctl daemon-reload
+systemctl enable --now woordvondst woordvondst-backup.timer
+curl -I http://127.0.0.1:8095/login
+```
+
+**5. Plesk: subdomein `woorden.jellebol.nl`**
+
+1. *Websites & Domains → Add Subdomain* `woorden`.
+2. *SSL/TLS Certificates* → Let's Encrypt voor het subdomein; zet *Permanent SEO-safe 301 redirect from HTTP to HTTPS* aan.
+3. *Apache & nginx Settings → Additional directives for HTTPS*:
+   ```apache
+   ProxyPreserveHost On
+   RequestHeader set X-Forwarded-Proto "https"
+   ProxyPass / http://127.0.0.1:8095/
+   ProxyPassReverse / http://127.0.0.1:8095/
+   ```
+   (als Plesk ook nginx ervoor heeft staan: *Proxy mode* aan laten, dan gaat alles via Apache.)
+
+**Updaten**: stap 2 herhalen, dan `systemctl restart woordvondst`. De database staat in `/opt/woordvondst/data` en
+wordt niet overschreven.
+
+## Back-ups
+
+- Automatisch: elke nacht om 03:15 een consistente kopie (`sqlite3`-backup-API, veilig tijdens gebruik) als
+  `/opt/woordvondst/backups/woordvondst-JJJJ-MM-DD.sqlite.gz`; 14 dagen bewaard.
+- Handmatig: `sudo -u woordvondst /opt/woordvondst/app/deploy/backup.sh`
+- Naar je pc halen: `scp root@82.165.48.35:/opt/woordvondst/backups/woordvondst-2026-12-09.sqlite.gz .`
+
+**Terugzetten**
+
+```bash
+systemctl stop woordvondst
+cp /opt/woordvondst/data/woordvondst.sqlite /opt/woordvondst/data/woordvondst.sqlite.voor-herstel
+gunzip -c /opt/woordvondst/backups/woordvondst-JJJJ-MM-DD.sqlite.gz > /opt/woordvondst/data/woordvondst.sqlite
+rm -f /opt/woordvondst/data/woordvondst.sqlite-wal /opt/woordvondst/data/woordvondst.sqlite-shm
+chown woordvondst: /opt/woordvondst/data/woordvondst.sqlite
+systemctl start woordvondst
+```

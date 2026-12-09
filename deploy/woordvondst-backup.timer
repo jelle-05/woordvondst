@@ -1,0 +1,9 @@
+[Unit]
+Description=Dagelijkse back-up van Woordvondst
+
+[Timer]
+OnCalendar=*-*-* 03:15
+Persistent=true
+
+[Install]
+WantedBy=timers.target

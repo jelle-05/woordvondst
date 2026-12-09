@@ -1,0 +1,61 @@
+{# Gedeelde velden voor bewaren, nieuw en bewerken. Verwacht: card, mode, forms #}
+<input type="hidden" name="csrf" value="{{ csrf_token() }}">
+
+{% if mode != 'save' %}
+  <div class="row-2">
+    <label class="field">
+      <span>Woord</span>
+      <input name="word" value="{{ card.word }}" required autocapitalize="off" spellcheck="false">
+    </label>
+    <label class="field">
+      <span>Woordsoort</span>
+      <select name="pos">
+        {% for code, label in pos_labels.items() %}
+          <option value="{{ code }}" {% if card.pos == code %}selected{% endif %}>{{ label or '—' }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </div>
+{% else %}
+  <input type="hidden" name="pos" value="{{ card.pos }}">
+{% endif %}
+
+<label class="field">
+  <span>Mijn uitleg</span>
+  <textarea name="definition" rows="3" required data-autogrow>{{ card.definition }}</textarea>
+  <small class="hint">Maak de uitleg zo helder dat je hem later zelf kunt navertellen.</small>
+</label>
+
+{% if card.source_definition %}
+  <details class="source-def" {% if card.source_definition != card.definition %}open{% endif %}>
+    <summary>Brondefinitie</summary>
+    <p>{{ card.source_definition }}</p>
+    <p class="muted small">
+      {% for l in card.labels %}<span class="label label-{{ l }}">{{ l }}</span> {% endfor %}
+      {% if card.source_url %}<a href="{{ card.source_url }}" rel="noopener" target="_blank">{{ card.source }}</a>{% else %}{{ card.source }}{% endif %}
+    </p>
+  </details>
+{% endif %}
+
+<label class="field">
+  <span>Boek <em class="opt">optioneel</em></span>
+  <input name="book" value="{{ card.book }}" autocomplete="off">
+</label>
+
+<label class="field">
+  <span>Zin uit het boek <em class="opt">optioneel</em></span>
+  <textarea name="sentence" rows="2" data-autogrow data-sentence>{{ card.sentence }}</textarea>
+</label>
+<input type="hidden" name="sentence_form" value="{{ card.sentence_form }}" data-sentence-form>
+<div class="token-pick" data-tokens data-forms='{{ forms | tojson }}' hidden>
+  <p class="hint">Tik het woord aan zoals het in de zin staat:</p>
+  <div class="tokens"></div>
+</div>
+
+<details class="mc-edit">
+  <summary>Meerkeuze-opties <em class="opt">optioneel</em></summary>
+  <p class="hint">Drie foute maar geloofwaardige betekenissen. Laat leeg om ze automatisch te laten kiezen.</p>
+  {% for i in range(3) %}
+    <input class="input" name="option" value="{{ card.options[i] if card.options|length > i else '' }}" placeholder="Foute optie {{ i + 1 }}">
+  {% endfor %}
+</details>

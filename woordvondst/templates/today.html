@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Vandaag · Woordvondst{% endblock %}
+{% block body_class %}is-quiz{% endblock %}
+{% block content %}
+<p class="progress muted small">
+  {% if learn_ahead %}Nog even herhalen{% else %}Nog {{ remaining }} te gaan{% endif %}
+  {% if done_today %} · {{ done_today }} geoefend vandaag{% endif %}
+</p>
+
+<form method="post" action="{{ url_for('main.review', card_id=card.id) }}" class="quiz" data-quiz>
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  {% if include_new %}<input type="hidden" name="ook_nieuw" value="1">{% endif %}
+
+  <section class="quiz-card">
+    {% if is_new %}<span class="label label-new">nieuw</span>{% endif %}
+    <h1 class="headword headword-xl">{{ card.word }}</h1>
+    <p class="muted">{{ card.pos | pos }}</p>
+    <p class="quiz-ask" data-stage="ask">Wat betekent dit woord?</p>
+
+    <label class="field answer" data-stage="ask">
+      <span class="visually-hidden">Jouw antwoord</span>
+      <textarea name="answer" rows="2" placeholder="Typ je uitleg, of bedenk hem in gedachten" data-autogrow></textarea>
+    </label>
+
+    {% if options %}
+      <ol class="options" data-options hidden>
+        {% for o in options %}
+          <li><button type="button" class="option" data-correct="{{ 1 if o.correct else 0 }}">{{ o.text }}</button></li>
+        {% endfor %}
+      </ol>
+    {% endif %}
+
+    <div class="reveal" data-reveal hidden>
+      <p class="your-answer" data-your-answer hidden></p>
+      <p class="definition">{{ card.definition }}</p>
+      {% for l in card.labels %}<span class="label label-{{ l }}">{{ l }}</span>{% endfor %}
+      {% if card.sentence %}
+        <blockquote class="quote">
+          <p data-highlight="{{ card.sentence_form }}">{{ card.sentence }}</p>
+          {% if card.book %}<cite>{{ card.book }}</cite>{% endif %}
+        </blockquote>
+      {% endif %}
+      <p class="feedback" data-feedback hidden></p>
+    </div>
+  </section>
+
+  <div class="quiz-actions">
+    <div class="actions" data-stage="ask">
+      {% if options %}
+        <button type="button" class="btn btn-ghost" data-show-options>Toon opties</button>
+      {% endif %}
+      <button type="button" class="btn btn-primary {% if not options %}btn-block{% endif %}" data-show-answer>Toon betekenis</button>
+    </div>
+    <div class="actions" data-stage="options" hidden>
+      <button type="button" class="btn btn-ghost btn-block" data-show-answer>Ik weet het niet</button>
+    </div>
+    <div class="actions" data-stage="judge" hidden>
+      <button class="btn btn-again" name="result" value="opnieuw">Opnieuw</button>
+      <button class="btn btn-primary" name="result" value="wist">Wist ik</button>
+    </div>
+    <div class="actions" data-stage="hint-right" hidden>
+      <button class="btn btn-ghost" name="result" value="gegokt">Gegokt</button>
+      <button class="btn btn-primary" name="result" value="hint_goed">Volgende</button>
+    </div>
+    <div class="actions" data-stage="hint-wrong" hidden>
+      <button class="btn btn-primary btn-block" name="result" value="hint_fout">Volgende</button>
+    </div>
+  </div>
+</form>
+{% endblock %}

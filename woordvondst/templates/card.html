@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{{ card.word }} · Woordvondst{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('main.words') }}">← Mijn woorden</a>
+
+{% if edit %}
+  <h1 class="headword">{{ card.word }}</h1>
+  <form method="post" class="stack card-form">
+    {% include "_card_fields.html" %}
+    <div class="bottom-action row-actions">
+      <a class="btn btn-ghost" href="{{ url_for('main.card', card_id=card.id) }}">Annuleren</a>
+      <button class="btn btn-primary">Opslaan</button>
+    </div>
+  </form>
+  <form method="post" action="{{ url_for('main.delete_card', card_id=card.id) }}" class="danger-zone"
+        data-confirm="Kaart ‘{{ card.word }}’ en de oefengeschiedenis verwijderen?">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="link-danger">Kaart verwijderen</button>
+  </form>
+{% else %}
+  <article class="wordcard">
+    <h1 class="headword">{{ card.word }}</h1>
+    <p class="sense-meta">
+      {% if card.pos %}<span class="pos">{{ card.pos | pos }}</span>{% endif %}
+      {% for l in card.labels %}<span class="label label-{{ l }}">{{ l }}</span>{% endfor %}
+    </p>
+    <p class="definition">{{ card.definition }}</p>
+
+    {% if card.sentence %}
+      <blockquote class="quote">
+        <p data-highlight="{{ card.sentence_form }}">{{ card.sentence }}</p>
+        {% if card.book %}<cite>{{ card.book }}</cite>{% endif %}
+      </blockquote>
+    {% elif card.book %}
+      <p class="muted small">Uit <em>{{ card.book }}</em></p>
+    {% endif %}
+
+    {% if card.source_definition and card.source_definition != card.definition %}
+      <details class="source-def">
+        <summary>Brondefinitie</summary>
+        <p>{{ card.source_definition }}</p>
+      </details>
+    {% endif %}
+
+    <dl class="facts">
+      <div><dt>Volgende keer</dt><dd>{{ card.due | due }}</dd></div>
+      <div><dt>Geoefend</dt><dd>{{ reviews | length }}×</dd></div>
+      <div><dt>Meerkeuze</dt><dd>{{ 'beschikbaar' if has_mc else 'alleen open vraag' }}</dd></div>
+      <div><dt>Bron</dt><dd>{% if card.source_url %}<a href="{{ card.source_url }}" target="_blank" rel="noopener">{{ card.source }}</a>{% else %}{{ card.source or '—' }}{% endif %}</dd></div>
+    </dl>
+  </article>
+
+  {% if reviews %}
+    <details class="history">
+      <summary>Oefengeschiedenis</summary>
+      <ul>
+        {% for r in reviews %}
+          <li><span class="res res-{{ r.result }}">{{ {'wist':'Wist ik','opnieuw':'Opnieuw','hint_goed':'Goed na hint','hint_fout':'Fout na hint','gegokt':'Gegokt'}[r.result] }}</span>
+              <span class="muted small">{{ r.reviewed_at[:10] }}</span></li>
+        {% endfor %}
+      </ul>
+    </details>
+  {% endif %}
+
+  <div class="bottom-action">
+    <a class="btn btn-soft btn-block" href="{{ url_for('main.card', card_id=card.id, bewerk=1) }}">Bewerken</a>
+  </div>
+{% endif %}
+{% endblock %}

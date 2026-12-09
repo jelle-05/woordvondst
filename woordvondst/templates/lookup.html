@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{% if q %}{{ q }} · {% endif %}Opzoeken · Woordvondst{% endblock %}
+{% block content %}
+<form class="search" action="{{ url_for('main.lookup') }}" method="get" role="search" autocomplete="off">
+  <label class="visually-hidden" for="q">Zoek een woord</label>
+  <div class="search-box">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+    <input id="q" name="q" type="search" value="{{ q }}" placeholder="Welk woord kwam je tegen?"
+           autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search"
+           data-suggest="{{ url_for('main.api_suggest') }}" {% if not q %}autofocus{% endif %}>
+  </div>
+  <ul class="suggest" id="suggest" role="listbox" hidden></ul>
+</form>
+
+{% if not q %}
+  <div class="empty">
+    <p class="empty-title">Zoek een woord uit je boek</p>
+    <p class="muted">Je ziet de betekenissen en kiest de betekenis die past. Verbogen vormen zoals <em>ketterijen</em> vind je ook.</p>
+  </div>
+{% else %}
+  {% for g in groups %}
+    <section class="result">
+      <h1 class="headword">{{ g.lemma }}</h1>
+      {% if g.via %}<p class="muted small">Gevonden via “{{ q }}”</p>{% endif %}
+      {% set mine = saved.get(g.entries[0].lemma_norm, []) %}
+      {% if mine %}
+        <p class="notice">
+          Al bewaard:
+          {% for c in mine %}<a href="{{ url_for('main.card', card_id=c.id) }}">kaart {{ loop.index }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+        </p>
+      {% endif %}
+      <p class="muted small">Tik op de betekenis die in je boek past.</p>
+      <ol class="senses">
+        {% for e in g.entries %}
+          {% set is_saved = mine | selectattr('dict_entry_id', 'equalto', e.id) | list %}
+          <li>
+            <a class="sense {% if is_saved %}is-saved{% endif %}" href="{{ url_for('main.save_entry', entry_id=e.id) }}">
+              <span class="sense-meta">
+                {% if e.pos %}<span class="pos">{{ e.pos | pos }}</span>{% endif %}
+                {% for l in e.labels | jl %}<span class="label label-{{ l }}">{{ l }}</span>{% endfor %}
+                {% if is_saved %}<span class="label label-saved">bewaard</span>{% endif %}
+              </span>
+              <span class="sense-def">{{ e.definition }}</span>
+              <span class="sense-src">{{ e.source }}</span>
+            </a>
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
+  {% endfor %}
+
+  {% if not groups %}
+    <div class="empty">
+      <p class="empty-title">“{{ q }}” staat niet in het woordenboek</p>
+      {% if suggestions %}
+        <p class="muted">Bedoel je:</p>
+        <p class="chips">{% for s in suggestions %}<a class="chip" href="{{ url_for('main.lookup', q=s) }}">{{ s }}</a>{% endfor %}</p>
+      {% endif %}
+      {% set mine = saved.get(q|lower, []) %}
+      {% for c in mine %}<p><a href="{{ url_for('main.card', card_id=c.id) }}">Je eigen kaart voor “{{ c.word }}” openen</a></p>{% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="bottom-action">
+    <a class="btn {% if groups %}btn-ghost{% else %}btn-primary{% endif %} btn-block" href="{{ url_for('main.new_card', woord=q) }}">
+      Zelf een kaart maken voor “{{ q }}”
+    </a>
+  </div>
+{% endif %}
+{% endblock %}

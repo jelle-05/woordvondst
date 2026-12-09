@@ -1,0 +1,280 @@
+{
+  "source": "Demoset (handgeschreven)",
+  "source_url": "",
+  "note": "Kleine demonstratieset met zelf geschreven definities en handmatig gecontroleerde meerkeuze-afleiders. Wordt later aangevuld/vervangen door de WikiWoordenboek-import.",
+  "entries": [
+    {
+      "lemma": "ketterij", "pos": "zn", "forms": ["ketterijen"], "synonyms": ["dwaalleer"],
+      "senses": [
+        {
+          "definition": "Een geloofsopvatting die ingaat tegen wat een kerk of geloofsgemeenschap officieel leert.",
+          "options": [
+            "Het openlijk bespotten van heilige zaken of personen.",
+            "Een plechtige belofte om een religieuze leefregel te volgen.",
+            "Een strenge straf die een kerk oplegt aan een gelovige."
+          ]
+        },
+        {
+          "definition": "Een mening die sterk afwijkt van wat binnen een groep als vanzelfsprekend geldt.",
+          "labels": ["figuurlijk"],
+          "options": [
+            "Een gewoonte die binnen een groep al heel lang bestaat.",
+            "Een uitspraak waarmee iemand een ander probeert te vleien.",
+            "Een besluit dat een groep in grote haast neemt."
+          ]
+        }
+      ]
+    },
+    {
+      "lemma": "lankmoedig", "pos": "bn", "forms": ["lankmoedige", "lankmoediger", "lankmoedigst"],
+      "senses": [
+        {
+          "definition": "Geduldig en vergevingsgezind, ook als iemand je ergert of onrecht doet.",
+          "labels": ["formeel"],
+          "options": [
+            "Snel beledigd en lang boos over kleine dingen.",
+            "Neerbuigend tegen mensen die minder weten of hebben.",
+            "Voorzichtig met geld en niet geneigd tot uitgaven."
+          ]
+        }
+      ]
+    },
+    {
+      "lemma": "weemoed", "pos": "zn", "forms": [],
+      "senses": [
+        {
+          "definition": "Een zacht, wat droevig verlangen naar iets dat voorbij is.",
+          "options": [
+            "Een plotselinge, hevige angst zonder duidelijke oorzaak.",
+            "Een rustig gevoel van tevredenheid met het heden.",
+            "Een felle woede over aangedaan onrecht."
+          ]
+        }
+      ]
+    },
+    {
+      "lemma": "schoft", "pos": "zn", "forms": ["schoften"],
+      "senses": [
+        {
+          "definition": "Het hoogste punt van de rug van een paard of hond, tussen de schouderbladen.",
+          "options": [
+            "De harde, hoornachtige onderkant van de hoef van een paard.",
+            "Het zachte, vlezige deel aan de onderkant van een hondenpoot.",
+            "De lange haren in de nek van een paard."
+          ]
+        },
+        {
+          "definition": "Een gemeen, laaghartig persoon.",
+          "labels": ["scheldwoord"],
+          "options": [
+            "Een onhandig en traag persoon.",
+            "Een overdreven zuinig persoon.",
+            "Een opschepperig, luidruchtig persoon."
+          ]
+        }
+      ]
+    },
+    {
+      "lemma": "ijdel", "pos": "bn", "forms": ["ijdele", "ijdeler", "ijdelst"],
+      "senses": [
+        {
+          "definition": "Overdreven bezig met je eigen uiterlijk of met de bewondering van anderen.",
+          "options": [
+            "Gauw jaloers op wat een ander bezit of bereikt.",
+            "Niet bereid om iets met anderen te delen.",
+            "Snel tevreden en zonder grote wensen."
+          ]
+        },
+        {
+          "definition": "Zinloos en zonder resultaat, zoals in ‘ijdele hoop’.",
+          "labels": ["formeel"],
+          "options": [
+            "Haastig en zonder goed na te denken.",
+            "Geheim en voor anderen verborgen.",
+            "Plechtig en met veel ceremonie."
+          ]
+        }
+      ]
+    },
+    {
+      "lemma": "weleer", "pos": "bw", "forms": [],
+      "senses": [
+        {
+          "definition": "Vroeger, in vroegere tijden.",
+          "labels": ["verouderd"],
+          "options": [
+            "Binnenkort, in de nabije toekomst.",
+            "Steeds weer, telkens opnieuw.",
+            "Nauwelijks, maar heel even."
+          ]
+        }
+      ]
+    },
+    {
+      "lemma": "ootmoedig", "pos": "bn", "forms": ["ootmoedige", "ootmoediger"],
+      "senses": [
+        {
+          "definition": "Nederig en bescheiden; zonder jezelf belangrijk te vinden.",
+          "labels": ["formeel"],
+          "options": [
+            "Koppig en niet bereid om toe te geven.",
+            "Uitbundig vrolijk en luidruchtig.",
+            "Wantrouwig tegenover onbekende mensen."
+          ]
+        }
+      ]
+    },
+    {
+      "lemma": "dwepen", "pos": "ww", "forms": ["dweep", "dweept", "dweepte", "dweepten", "gedweept", "dwepend", "dwepende"],
+      "senses": [
+        {
+          "definition": "Overdreven en kritiekloos enthousiast zijn over iemand of iets.",
+          "options": [
+            "Iemand stiekem volgen om te zien wat hij doet.",
+            "Lang en zeurderig klagen over kleinigheden.",
+            "Iets zorgvuldig en volgens de regels uitvoeren."
+          ]
+        }
+      ]
+    },
+    {
+      "lemma": "nijd", "pos": "zn", "forms": [],
+      "senses": [
+        {
+          "definition": "Afgunst en wrok omdat een ander iets heeft wat jij niet hebt.",
+          "options": [
+            "Diepe schaamte over iets wat je zelf hebt gedaan.",
+            "Een sterk verlangen om ergens ver weg te zijn.",
+            "Grote verbazing over iets onverwachts."
+          ]
+        }
+      ]
+    },
+    {
+      "lemma": "schroom", "pos": "zn", "forms": [],
+      "senses": [
+        {
+          "definition": "Verlegen aarzeling om iets te doen of te zeggen.",
+          "options": [
+            "Overdreven trots op wat je hebt bereikt.",
+            "Een plotselinge opwelling van vrolijkheid.",
+            "Grote haast om iets af te krijgen."
+          ]
+        }
+      ]
+    },
+    {
+      "lemma": "bedeesd", "pos": "bn", "forms": ["bedeesde", "bedeesder"],
+      "senses": [
+        {
+          "definition": "Verlegen en stil; niet geneigd om op de voorgrond te treden.",
+          "options": [
+            "Brutaal en altijd in voor een grap.",
+            "Slordig en weinig zorgvuldig in je werk.",
+            "Prikkelbaar en snel uit je humeur."
+          ]
+        }
+      ]
+    },
+    {
+      "lemma": "heiligschennis", "pos": "zn", "forms": [],
+      "senses": [
+        {
+          "definition": "Het oneerbiedig behandelen of beschadigen van iets wat als heilig geldt.",
+          "options": [
+            "Het plechtig inwijden van een nieuw kerkgebouw.",
+            "Het verplicht vasten tijdens een religieuze feestperiode.",
+            "Het officieel heilig verklaren van een overledene."
+          ]
+        }
+      ]
+    },
+    {
+      "lemma": "apostaat", "pos": "zn", "forms": ["apostaten"],
+      "senses": [
+        {
+          "definition": "Iemand die zijn geloof openlijk heeft opgegeven of afgezworen.",
+          "options": [
+            "Iemand die rondreist om een geloof te verkondigen.",
+            "Iemand die zich uit de wereld terugtrekt om te bidden.",
+            "Iemand die een kerkdienst leidt."
+          ]
+        }
+      ]
+    },
+    {
+      "lemma": "wrevel", "pos": "zn", "forms": [],
+      "senses": [
+        {
+          "definition": "Een gevoel van lichte ergernis en ontevredenheid.",
+          "options": [
+            "Een gevoel van diepe dankbaarheid.",
+            "Een toestand van grote vermoeidheid.",
+            "Een gevoel van onbezorgde vrolijkheid."
+          ]
+        }
+      ]
+    },
+    {
+      "lemma": "omineus", "pos": "bn", "forms": ["omineuze", "omineuzer"],
+      "senses": [
+        {
+          "definition": "Onheilspellend; het doet vermoeden dat er iets slechts gaat gebeuren.",
+          "labels": ["formeel"],
+          "options": [
+            "Opvallend groot en indrukwekkend van omvang.",
+            "Onduidelijk en op meerdere manieren uit te leggen.",
+            "Heel ouderwets en uit de tijd."
+          ]
+        }
+      ]
+    },
+    {
+      "lemma": "vermetel", "pos": "bn", "forms": ["vermetele", "vermeteler"],
+      "senses": [
+        {
+          "definition": "Overmoedig en roekeloos; iets durven wat eigenlijk te ver gaat.",
+          "options": [
+            "Angstig en snel geneigd om op te geven.",
+            "Zorgvuldig en goed voorbereid.",
+            "Onverschillig en zonder enige interesse."
+          ]
+        }
+      ]
+    },
+    {
+      "lemma": "gelaten", "pos": "bn", "forms": ["gelatene"],
+      "senses": [
+        {
+          "definition": "Rustig berustend in iets wat je niet kunt veranderen.",
+          "options": [
+            "Opgewonden en ongeduldig wachtend op iets.",
+            "Fel protesterend tegen een beslissing.",
+            "Achterdochtig over de bedoelingen van anderen."
+          ]
+        }
+      ]
+    },
+    {
+      "lemma": "bank", "pos": "zn", "forms": ["banken", "bankje", "bankjes"],
+      "senses": [
+        {
+          "definition": "Een lang zitmeubel voor meerdere personen.",
+          "options": [
+            "Een smalle kast om boeken in te bewaren.",
+            "Een lage tafel om aan te eten.",
+            "Een kleine kruk zonder rugleuning."
+          ]
+        },
+        {
+          "definition": "Een bedrijf dat geld bewaart, uitleent en betalingen verzorgt.",
+          "options": [
+            "Een bedrijf dat schade vergoedt in ruil voor een premie.",
+            "Een overheidsdienst die belastingen int.",
+            "Een winkel die tweedehands spullen opkoopt."
+          ]
+        }
+      ]
+    }
+  ]
+}

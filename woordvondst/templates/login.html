@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Inloggen · Woordvondst{% endblock %}
+{% block body_class %}is-login{% endblock %}
+{% block content %}
+<section class="login">
+  <p class="brand brand-lg"><span class="brand-dot"></span>Woordvondst</p>
+  <p class="muted">Woorden die je onderweg vindt, en houdt.</p>
+  {% if not configured %}
+    <p class="notice">Er is nog geen wachtwoord ingesteld. Zie de README: <code>flask --app woordvondst hash-password</code>.</p>
+  {% endif %}
+  <form method="post" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label class="field">
+      <span>Wachtwoord</span>
+      <input type="password" name="password" autocomplete="current-password" required autofocus>
+    </label>
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    <button class="btn btn-primary btn-block">Inloggen</button>
+  </form>
+</section>
+{% endblock %}
