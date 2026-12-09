@@ -41,11 +41,17 @@
                 {% if is_saved %}<span class="label label-saved">bewaard</span>{% endif %}
               </span>
               <span class="sense-def">{{ e.definition }}</span>
+              {% if e.example %}<span class="sense-ex">{{ e.example }}</span>{% endif %}
               <span class="sense-src">{{ e.source }}</span>
             </a>
           </li>
         {% endfor %}
       </ol>
+      {% set src = g.entries[0] %}
+      {% if src.source_url %}
+        <p class="attribution">Definities: <a href="{{ src.source_url }}" target="_blank" rel="noopener">{{ src.source }}</a>,
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.nl" target="_blank" rel="noopener">CC BY-SA 4.0</a></p>
+      {% endif %}
     </section>
   {% endfor %}
 

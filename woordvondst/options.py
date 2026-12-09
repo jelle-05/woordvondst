@@ -35,6 +35,19 @@ def too_similar(a: str, b: str) -> bool:
     return overlap >= 0.34
 
 
+TAXON = re.compile(r"^[A-Z][a-z]+ [a-z]{3,}\b|\bfamilie\b|\bsoort\b.*\b(uit|in) de\b|\bgeslacht\b")
+
+
+def usable_dictionary_def(text: str) -> bool:
+    """Woordenboekdefinities die als afleider te makkelijk weg te strepen of verwarrend zijn, overslaan."""
+    if len(text) < 14 or "~" in text or ":" in text or "(" in text:
+        return False
+    if TAXON.search(text):
+        return False
+    low = text.lower()
+    return not low.startswith(("op ", "van ", "in de betekenis", "verkleinwoord", "meervoud", "zie "))
+
+
 def length_ok(a: str, b: str) -> bool:
     la, lb = len(a), len(b)
     return 0.45 <= la / max(lb, 1) <= 2.2
@@ -59,18 +72,30 @@ def auto_distractors(card, limit: int = 3) -> list[str]:
     ):
         candidates.append((r["word_norm"], r["definition"]))
     own_count = len(candidates)
-    for r in db.execute(
-        "SELECT lemma_norm, definition, synonyms FROM dict_entries WHERE lemma_norm != ? AND (pos = ? OR ? = '')",
-        (word, pos, pos),
-    ):
-        if word in {norm(s) for s in jload(r["synonyms"])}:
-            continue
-        candidates.append((r["lemma_norm"], r["definition"]))
-
     rng = random.Random(card["id"] * 7919 + len(card["fsrs"]))
+
+    # Woordenboek: een vaste (seeded) steekproef van id's i.p.v. de hele tabel te lezen.
+    lo, hi = db.execute("SELECT MIN(id), MAX(id) FROM dict_entries").fetchone()
+    if lo is not None:
+        size = hi - lo + 1
+        ids = list(range(lo, hi + 1)) if size <= 1500 else rng.sample(range(lo, hi + 1), 1500)
+        marks = ",".join("?" * len(ids))
+        for r in db.execute(
+            f"""SELECT lemma_norm, definition, synonyms FROM dict_entries
+                WHERE id IN ({marks}) AND lemma_norm != ? AND (pos = ? OR ? = '')
+                  AND labels NOT LIKE '%scheldwoord%' AND labels NOT LIKE '%vulgair%'""",
+            (*ids, word, pos, pos),
+        ):
+            if word in {norm(s) for s in jload(r["synonyms"])} or not usable_dictionary_def(r["definition"]):
+                continue
+            candidates.append((r["lemma_norm"], r["definition"]))
+
     own, dictionary = candidates[:own_count], candidates[own_count:]
     rng.shuffle(own)
     rng.shuffle(dictionary)
+    # Afleiders met een vergelijkbare lengte vallen minder op; binnen een lengteklasse blijft het willekeurig.
+    tl = len(target_def)
+    dictionary.sort(key=lambda c: abs(len(c[1]) - tl) // 15)
 
     chosen: list[str] = []
     used_words = set()

@@ -28,6 +28,17 @@ def register(app):
         n = import_dictionary(path, replace_source)
         click.echo(f"{n} betekenissen geïmporteerd.")
 
+    @app.cli.command("import-wiktionary")
+    @click.argument("path", type=click.Path(exists=True, path_type=Path))
+    def import_wikt(path):
+        """Importeer WikiWoordenboek uit kaikki.org (raw-wiktextract-data.jsonl.gz). Vervangt het woordenboek."""
+        from .wiktionary import import_wiktionary
+        stats = import_wiktionary(
+            path, progress=lambda n, s: click.echo(f"  {n:>7} regels · {s['senses']} betekenissen")
+        )
+        click.echo(f"Klaar: {stats['entries']} lemma's, {stats['senses']} betekenissen, "
+                   f"{stats['forms']} zoekvormen ({stats['skipped_form_only']} losse verwijsvormen).")
+
     @app.cli.command("hash-password")
     def hash_password():
         """Maak een wachtwoord-hash voor WOORDVONDST_PASSWORD_HASH."""

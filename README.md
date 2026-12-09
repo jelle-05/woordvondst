@@ -60,18 +60,36 @@ correct, ook bij verbogen vormen. Invulzinnen worden een aparte "gebruik"-kaart 
 
 ## Woordenboek
 
-De demoset is met de hand geschreven (bron: "Demoset (handgeschreven)"). De volgende stap is de import van het
-Nederlandstalige WikiWoordenboek (licentie CC BY-SA; bron en link worden per definitie getoond). Het importformaat is
-dat van `data/demo_dictionary.json`; importeren met:
+**Bron:** het Nederlandstalige WikiWoordenboek (nl.wiktionary.org), via de wiktextract-extractie van
+[kaikki.org](https://kaikki.org/nlwiktionary/rawdata.html) (`raw-wiktextract-data.jsonl.gz`, ±130 MB, maandelijks
+bijgewerkt). Licentie **CC BY-SA 4.0**: bij elke definitie staan bron en link naar de pagina, en op het zoekscherm de
+licentie. Voor persoonlijk gebruik is dat voldoende; deel je je eigen kaarten ooit, dan vallen aangepaste definities
+onder dezelfde licentie.
 
 ```bash
-flask --app woordvondst import-dict pad/naar/woordenboek.json --replace-source "WikiWoordenboek"
+curl -LO https://kaikki.org/nlwiktionary/raw-wiktextract-data.jsonl.gz
+flask --app woordvondst import-wiktionary raw-wiktextract-data.jsonl.gz     # ±20 s, vervangt het woordenboek
 ```
 
-## Deploy op de VPS (Plesk + Apache, systemd)
+Resultaat (dump okt 2026): **192.000 lemma's, 235.000 betekenissen, 686.000 zoekvormen**, database ±115 MB.
 
-Op de server draait Plesk met Apache op 80/443. Woordvondst draait als gewone systemd-service (gunicorn op
-`127.0.0.1:8095`); Apache in Plesk is de reverse proxy en regelt HTTPS. Geen Docker nodig.
+- **Verbogen vormen**: verwijspagina's (`dweepte` → `dwepen`, `ketterijen` → `ketterij`) en vervoegingstabellen worden
+  zoekvormen. Een vorm kan naar meerdere lemma's wijzen (`gelaten` → *gelaten*, *gelaat*, *laten*).
+- **Labels**: tags als *verouderd*, *figuurlijk*, *pejoratief*, *vulgair*, *scheldwoord*, *Belgisch-Nederlands* worden
+  getoond. Vakgebieden (zoals "zangvogels") niet.
+- **Formele definities**: de brontekst wordt licht opgeschoond (hoofdletter, punt, redactie-opmerkingen weg) en staat
+  vooringevuld als *Mijn uitleg*; jij herschrijft hem in je eigen woorden. De originele brontekst blijft bewaard.
+  Constructies staan als `~ met …` (de tilde is het woord zelf).
+- **Ontbrekend**: zeldzame of oude woorden ontbreken soms of hebben alleen een synoniem als definitie ("Afvallige.").
+  Dan maak je zelf een kaart of verduidelijk je de uitleg.
+- Je kaarten bewaren een eigen kopie van de definitie; een nieuwe import raakt ze niet.
+- De handgeschreven demoset (`data/demo_dictionary.json`) wordt alleen gebruikt zolang er nog geen woordenboek is.
+
+## Deploy op de VPS (Apache + certbot, systemd)
+
+Op de server draait Apache op 80/443 met losse vhosts per subdomein en Let's Encrypt via certbot (zoals
+`ideeen.jellebol.nl`). Woordvondst draait als systemd-service (gunicorn op `127.0.0.1:8095`) achter een Apache-proxy.
+Geen Docker nodig.
 
 **1. Eenmalig op de server**
 
@@ -81,15 +99,11 @@ mkdir -p /opt/woordvondst/{app/instance,data,backups}
 python3 -m venv /opt/woordvondst/venv
 ```
 
-**2. Code kopiëren** (vanaf Windows; zonder `.venv`, `instance`, `.env`):
+**2. Code kopiëren**: `.\deploy\deploy.ps1` (vanaf Windows). Pakt de code in zonder `.venv`, `instance`, `.env` en
+`data/raw`, zet hem in `/opt/woordvondst/app` (vorige versie blijft als `app.old`), installeert dependencies en
+herstart de service.
 
-```powershell
-tar -czf woordvondst.tgz --exclude=.venv --exclude=instance --exclude=.env --exclude=.git --exclude=__pycache__ .
-scp woordvondst.tgz root@82.165.48.35:/tmp/
-ssh root@82.165.48.35 "tar -xzf /tmp/woordvondst.tgz -C /opt/woordvondst/app && chown -R woordvondst: /opt/woordvondst && /opt/woordvondst/venv/bin/pip install -q -r /opt/woordvondst/app/requirements.txt"
-```
-
-**3. Configuratie** in `/etc/woordvondst.env` (rechten `600`, eigenaar root):
+**3. Configuratie** in `/etc/woordvondst.env` (rechten `600`, eigenaar root; systemd leest hem als root):
 
 ```
 WOORDVONDST_SECRET_KEY=<lange willekeurige string>
@@ -108,21 +122,20 @@ systemctl enable --now woordvondst woordvondst-backup.timer
 curl -I http://127.0.0.1:8095/login
 ```
 
-**5. Plesk: subdomein `woorden.jellebol.nl`**
+**5. Woordenboek importeren** (eenmalig, en later om bij te werken):
 
-1. *Websites & Domains → Add Subdomain* `woorden`.
-2. *SSL/TLS Certificates* → Let's Encrypt voor het subdomein; zet *Permanent SEO-safe 301 redirect from HTTP to HTTPS* aan.
-3. *Apache & nginx Settings → Additional directives for HTTPS*:
-   ```apache
-   ProxyPreserveHost On
-   RequestHeader set X-Forwarded-Proto "https"
-   ProxyPass / http://127.0.0.1:8095/
-   ProxyPassReverse / http://127.0.0.1:8095/
-   ```
-   (als Plesk ook nginx ervoor heeft staan: *Proxy mode* aan laten, dan gaat alles via Apache.)
+```bash
+cd /opt/woordvondst && curl -sLo data/raw-wiktextract-data.jsonl.gz https://kaikki.org/nlwiktionary/raw-wiktextract-data.jsonl.gz
+cd app && sudo -u woordvondst env $(cat /etc/woordvondst.env | xargs) ../venv/bin/flask --app woordvondst import-wiktionary ../data/raw-wiktextract-data.jsonl.gz
+```
 
-**Updaten**: stap 2 herhalen, dan `systemctl restart woordvondst`. De database staat in `/opt/woordvondst/data` en
-wordt niet overschreven.
+**6. Apache + HTTPS voor `woorden.jellebol.nl`**
+
+1. DNS (bij Webawere): A-record `woorden` → `82.165.48.35`.
+2. `cp app/deploy/apache-woorden.conf /etc/apache2/sites-available/woorden.conf && a2ensite woorden && systemctl reload apache2`
+3. `certbot --apache -d woorden.jellebol.nl --redirect` (maakt `woorden-le-ssl.conf`; vernieuwt automatisch).
+
+**Updaten**: `.\deploy\deploy.ps1`. De database staat in `/opt/woordvondst/data` en wordt niet overschreven.
 
 ## Back-ups
 

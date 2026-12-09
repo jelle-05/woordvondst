@@ -10,7 +10,9 @@ bp = Blueprint("main", __name__)
 
 POS_LABELS = {
     "zn": "zelfstandig naamwoord", "ww": "werkwoord", "bn": "bijvoeglijk naamwoord",
-    "bw": "bijwoord", "uitdr": "uitdrukking", "": "",
+    "bw": "bijwoord", "uitdr": "uitdrukking", "tw": "tussenwerpsel", "vnw": "voornaamwoord",
+    "vz": "voorzetsel", "vw": "voegwoord", "telw": "telwoord", "afk": "afkorting", "lidw": "lidwoord",
+    "voorv": "voorvoegsel", "achterv": "achtervoegsel", "samentr": "samentrekking", "": "",
 }
 
 
@@ -85,12 +87,15 @@ def suggest_list(q: str, limit: int = 8) -> list[str]:
     qn = norm(q)
     if not qn:
         return []
+    # Bereikquery i.p.v. LIKE, zodat de index op form_norm gebruikt wordt (honderdduizenden vormen).
     rows = get_db().execute(
-        """SELECT e.lemma FROM dict_forms f JOIN dict_entries e ON e.lemma_norm = f.lemma_norm
-           WHERE f.form_norm LIKE ? GROUP BY e.lemma ORDER BY MIN(LENGTH(f.form_norm)), e.lemma LIMIT ?""",
-        (qn.replace("%", "") + "%", limit),
+        """SELECT f.lemma_norm, MIN(LENGTH(f.form_norm)) AS l,
+                  (SELECT lemma FROM dict_entries e WHERE e.lemma_norm = f.lemma_norm LIMIT 1) AS lemma
+           FROM (SELECT * FROM dict_forms WHERE form_norm >= ? AND form_norm < ? LIMIT 400) f
+           GROUP BY f.lemma_norm ORDER BY (f.lemma_norm = ?) DESC, l, f.lemma_norm LIMIT ?""",
+        (qn, qn + "￿", qn, limit),
     ).fetchall()
-    return [r["lemma"] for r in rows]
+    return [r["lemma"] for r in rows if r["lemma"] and not r["lemma"].startswith("-") and not r["lemma"].endswith("-")]
 
 
 @bp.route("/api/suggest")

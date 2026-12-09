@@ -191,14 +191,17 @@ body.is-login .page { padding-bottom: 40px; }
 .sense.is-saved { border-style: dashed; }
 .sense-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; }
 .sense-def { display: block; font-size: 1.05rem; line-height: 1.5; }
+.sense-ex { display: block; margin-top: 6px; font-family: var(--serif); font-style: italic; font-size: .92rem; color: var(--muted); line-height: 1.45; }
 .sense-src { display: block; margin-top: 8px; font-size: .78rem; color: var(--muted); }
+.attribution { margin: 10px 2px 0; font-size: .75rem; color: var(--muted); }
+.attribution a { color: inherit; }
 .pos { font-size: .8rem; color: var(--muted); }
 .label {
   display: inline-block; font-size: .72rem; font-weight: 500; letter-spacing: .02em;
   padding: 1px 9px; border-radius: 999px; background: var(--surface-2); color: var(--muted);
 }
-.label-verouderd, .label-formeel { background: var(--blue-soft); color: var(--blue); }
-.label-beledigend, .label-scheldwoord { background: var(--warm-soft); color: var(--warm); }
+.label-verouderd, .label-formeel, .label-historisch, .label-poëtisch, .label-zeldzaam { background: var(--blue-soft); color: var(--blue); }
+.label-beledigend, .label-scheldwoord, .label-pejoratief, .label-vulgair, .label-dysfemisme { background: var(--warm-soft); color: var(--warm); }
 .label-saved, .label-new { background: var(--accent-soft); color: var(--accent); }
 
 .empty { text-align: center; padding: 40px 8px; }

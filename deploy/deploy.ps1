@@ -1,0 +1,32 @@
+# Code naar de VPS zetten en de service herstarten. Database en /etc/woordvondst.env blijven onaangeroerd.
+# Gebruik:  .\deploy\deploy.ps1
+param([string]$Server = "root@82.165.48.35")
+$ErrorActionPreference = "Stop"
+$root = Split-Path $PSScriptRoot -Parent
+$tgz = Join-Path $env:TEMP "woordvondst-deploy.tgz"
+
+Push-Location $root
+try {
+    tar -czf $tgz --exclude=.venv --exclude=instance --exclude=.env --exclude=.git --exclude=__pycache__ `
+        --exclude=.pytest_cache --exclude=data/raw --exclude=backups .
+    if ($LASTEXITCODE) { throw "tar mislukt" }
+    scp $tgz "${Server}:/tmp/woordvondst-deploy.tgz"
+    if ($LASTEXITCODE) { throw "scp mislukt" }
+    ssh $Server @'
+set -e
+cd /opt/woordvondst
+rm -rf app.new && mkdir app.new && tar -xzf /tmp/woordvondst-deploy.tgz -C app.new
+mkdir -p app.new/instance
+rm -rf app.old && mv app app.old && mv app.new app
+chown -R woordvondst: /opt/woordvondst/app
+chmod +x app/deploy/backup.sh
+venv/bin/pip install -q -r app/requirements.txt
+systemctl restart woordvondst
+sleep 2
+systemctl is-active woordvondst
+curl -s -o /dev/null -w "login: %{http_code}\n" http://127.0.0.1:8095/login
+'@
+    if ($LASTEXITCODE) { throw "deploy op de server mislukt" }
+} finally {
+    Pop-Location
+}

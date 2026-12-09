@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS dict_entries (
     synonyms    TEXT NOT NULL DEFAULT '[]',   -- JSON-lijst van lemma's
     options     TEXT NOT NULL DEFAULT '[]',   -- JSON: handmatig gecontroleerde afleiders
     source      TEXT NOT NULL DEFAULT '',
-    source_url  TEXT NOT NULL DEFAULT ''
+    source_url  TEXT NOT NULL DEFAULT '',
+    example     TEXT NOT NULL DEFAULT ''      -- korte voorbeeldzin uit de bron
 );
 CREATE INDEX IF NOT EXISTS idx_dict_lemma ON dict_entries(lemma_norm);
 

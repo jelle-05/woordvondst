@@ -24,7 +24,12 @@ def close_db(_exc=None):
 
 def init_db():
     schema = (Path(__file__).parent / "schema.sql").read_text(encoding="utf-8")
-    get_db().executescript(schema)
+    db = get_db()
+    # Migraties voor bestaande databases (vóór het schema, zodat nieuwe indexen kunnen verwijzen)
+    cols = {r[1] for r in db.execute("PRAGMA table_info(dict_entries)")}
+    if cols and "example" not in cols:
+        db.execute("ALTER TABLE dict_entries ADD COLUMN example TEXT NOT NULL DEFAULT ''")
+    db.executescript(schema)
 
 
 def norm(text: str) -> str:
@@ -59,12 +64,14 @@ def import_dictionary(path: Path, replace_source: str | None = None) -> int:
         for i, sense in enumerate(entry["senses"], start=1):
             db.execute(
                 """INSERT INTO dict_entries
-                   (lemma, lemma_norm, pos, sense_no, definition, labels, synonyms, options, source, source_url)
-                   VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                   (lemma, lemma_norm, pos, sense_no, definition, labels, synonyms, options, source, source_url,
+                    example)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
                 (
                     lemma, ln, entry.get("pos", ""), i, sense["definition"],
                     jdump(sense.get("labels", [])), jdump(sense.get("synonyms", entry.get("synonyms", []))),
                     jdump(sense.get("options", [])), source, sense.get("source_url", source_url),
+                    sense.get("example", ""),
                 ),
             )
             count += 1
