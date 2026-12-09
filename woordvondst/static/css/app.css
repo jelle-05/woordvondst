@@ -6,57 +6,46 @@
 @font-face { font-family: "Literata"; src: url("../fonts/literata-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
 @font-face { font-family: "Literata"; src: url("../fonts/literata-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
 
+/* Altijd licht: warm, vrolijk, met zachte kleuraccenten (bewust geen donkere modus). */
 :root {
-  --bg: #FAF7F2;
+  --bg: #FFFBF4;
   --surface: #FFFFFF;
-  --surface-2: #F3EEE6;
-  --line: #E8E1D6;
+  --surface-2: #F6F0E6;
+  --line: #EDE5D8;
   --text: #2A2925;
-  --muted: #6E685F;
-  --accent: #4E7A62;        /* zacht saliegroen */
+  --muted: #6B665E;
+  --accent: #4B8466;        /* saliegroen, iets frisser */
   --accent-ink: #FFFFFF;
-  --accent-soft: #E5EFE8;
-  --blue: #4D6F94;          /* zacht blauw voor hints */
-  --blue-soft: #E7EEF6;
-  --warm: #A85F45;          /* terracotta voor 'opnieuw' */
-  --warm-soft: #F7E8E1;
-  --shadow: 0 1px 2px rgb(60 50 30 / .05), 0 4px 16px rgb(60 50 30 / .06);
-  --radius: 16px;
-  --radius-sm: 10px;
+  --accent-soft: #E3F1E8;
+  --blue: #4A73A0;          /* zacht blauw voor hints */
+  --blue-soft: #E6EFF9;
+  --warm: #B0634A;          /* terracotta voor 'opnieuw' */
+  --warm-soft: #FAE9E2;
+  --sun: #F7E3A6;           /* zacht geel als markeerstift */
+  --sun-soft: #FDF5DC;
+  --shadow: 0 1px 2px rgb(60 50 30 / .05), 0 6px 20px rgb(60 50 30 / .07);
+  --radius: 18px;
+  --radius-sm: 12px;
   --sans: "Poppins", system-ui, -apple-system, "Segoe UI", sans-serif;
   --serif: "Literata", Georgia, "Times New Roman", serif;
-  --nav-h: 64px;
+  --nav-h: 70px;
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1E1D1B;
-    --surface: #282724;
-    --surface-2: #302E2A;
-    --line: #3B3934;
-    --text: #EEEAE3;
-    --muted: #A9A398;
-    --accent: #8DB89E;
-    --accent-ink: #15231B;
-    --accent-soft: #2C3A31;
-    --blue: #9BB5D4;
-    --blue-soft: #2A323D;
-    --warm: #D9957B;
-    --warm-soft: #3D2C25;
-    --shadow: 0 1px 2px rgb(0 0 0 / .25);
-    color-scheme: dark;
-  }
-}
-
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+/* Alles schaalt mee via rem: basis 18px op mobiel, 19px op desktop. */
+html { -webkit-text-size-adjust: 100%; font-size: 112.5%; }
+@media (min-width: 760px) { html { font-size: 118.75%; } }
 body {
   margin: 0;
-  background: var(--bg);
+  background:
+    radial-gradient(60rem 30rem at 110% -10%, var(--blue-soft), transparent 60%),
+    radial-gradient(50rem 28rem at -20% 0%, var(--sun-soft), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
   color: var(--text);
   font-family: var(--sans);
-  font-size: 17px;
+  font-size: 1rem;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
@@ -69,7 +58,7 @@ code { font-size: .9em; background: var(--surface-2); padding: .1em .35em; borde
 
 /* ---------- Layout ---------- */
 .page {
-  max-width: 640px;
+  max-width: 760px;
   margin: 0 auto;
   padding: 20px 16px calc(var(--nav-h) + 96px + env(safe-area-inset-bottom));
 }
@@ -98,7 +87,7 @@ body.is-login .page { padding-bottom: 40px; }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   color: var(--muted); text-decoration: none; font-size: .75rem; font-weight: 500;
 }
-.tab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tab svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .tab.is-active { color: var(--accent); }
 .tab.is-active::before {
   content: ""; position: absolute; top: 0; width: 32px; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent);
@@ -112,7 +101,6 @@ body.is-login .page { padding-bottom: 40px; }
 
 /* Desktop: navigatie bovenaan */
 @media (min-width: 760px) {
-  body { font-size: 17.5px; }
   .topbar {
     position: sticky; top: 0; border-bottom: 1px solid var(--line);
     background: color-mix(in srgb, var(--bg) 88%, transparent);
@@ -122,7 +110,7 @@ body.is-login .page { padding-bottom: 40px; }
   .brand { display: inline-flex; }
   .tabs { position: static; display: flex; gap: 4px; height: auto; padding: 0; background: none; border: 0; }
   .tab { flex-direction: row; gap: 8px; font-size: .9rem; padding: 8px 14px; border-radius: 999px; }
-  .tab svg { width: 18px; height: 18px; }
+  .tab svg { width: 20px; height: 20px; }
   .tab:hover { background: var(--surface-2); color: var(--text); }
   .tab.is-active { background: var(--accent-soft); }
   .tab.is-active::before { display: none; }
@@ -132,9 +120,14 @@ body.is-login .page { padding-bottom: 40px; }
 
 /* ---------- Typografie ---------- */
 .headword {
+  display: inline-block;
   font-family: var(--serif);
   font-weight: 600;
-  font-size: 2.25rem;
+  font-size: 2.5rem;
+  /* zachte markeerstift onder het woord */
+  background: linear-gradient(transparent 62%, var(--sun) 62%, var(--sun) 92%, transparent 92%);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  padding: 0 .08em;
   line-height: 1.15;
   letter-spacing: -.01em;
   margin: 8px 0 2px;
@@ -143,7 +136,7 @@ body.is-login .page { padding-bottom: 40px; }
 .headword-xl { font-size: 2.6rem; }
 .title { font-size: 1.5rem; font-weight: 600; margin: 4px 0 16px; }
 .definition { font-size: 1.15rem; line-height: 1.55; margin: 12px 0; }
-.back { display: inline-block; color: var(--muted); text-decoration: none; font-size: .9rem; margin-bottom: 8px; padding: 6px 0; }
+.back { display: table; color: var(--muted); text-decoration: none; font-size: .9rem; margin-bottom: 8px; padding: 6px 0; }
 
 /* ---------- Meldingen ---------- */
 .flash, .notice {
@@ -182,8 +175,9 @@ body.is-login .page { padding-bottom: 40px; }
 .result { margin-bottom: 28px; }
 .senses { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
 .sense {
-  display: block; padding: 16px 18px; text-decoration: none; color: var(--text);
+  display: block; padding: 18px 20px 18px 22px; text-decoration: none; color: var(--text);
   background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius);
+  border-left: 5px solid var(--accent-soft);
   box-shadow: var(--shadow); transition: border-color .15s, transform .1s;
 }
 .sense:hover { border-color: var(--accent); }
@@ -213,7 +207,7 @@ body.is-login .page { padding-bottom: 40px; }
 /* ---------- Knoppen ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 52px; padding: 0 22px; border-radius: 14px; border: 1.5px solid transparent;
+  min-height: 56px; padding: 0 24px; border-radius: 16px; border: 1.5px solid transparent;
   font: inherit; font-weight: 500; font-size: 1rem; text-decoration: none; cursor: pointer;
   transition: background .15s, border-color .15s, transform .08s;
   -webkit-tap-highlight-color: transparent;
@@ -318,7 +312,7 @@ mark { background: var(--accent-soft); color: inherit; padding: 0 2px; border-ra
   padding: 28px 20px 22px; text-align: center; min-height: 46vh;
   display: flex; flex-direction: column;
 }
-.quiz-card .headword { margin-top: 10px; }
+.quiz-card .headword { margin-top: 10px; align-self: center; }
 .quiz-card .label-new { align-self: center; }
 .quiz-ask { color: var(--muted); margin: 18px 0 10px; }
 .answer textarea { text-align: left; background: var(--bg); }
@@ -345,7 +339,7 @@ mark { background: var(--accent-soft); color: inherit; padding: 0 2px; border-ra
   bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
   padding: 12px 16px; background: linear-gradient(to top, var(--bg) 75%, transparent);
 }
-.actions { display: grid; grid-template-columns: 1fr 1.35fr; gap: 10px; max-width: 640px; margin: 0 auto; }
+.actions { display: grid; grid-template-columns: 1fr 1.35fr; gap: 10px; max-width: 760px; margin: 0 auto; }
 .actions .btn { padding: 0 14px; white-space: nowrap; }
 .actions .btn-block { grid-column: 1 / -1; }
 .actions .btn { min-height: 58px; font-size: 1.05rem; }
