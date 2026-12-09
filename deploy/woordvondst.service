@@ -7,7 +7,7 @@ User=woordvondst
 Group=woordvondst
 WorkingDirectory=/opt/woordvondst/app
 EnvironmentFile=/etc/woordvondst.env
-ExecStart=/opt/woordvondst/venv/bin/gunicorn --workers 2 --bind 127.0.0.1:8095 --access-logfile - wsgi:app
+ExecStart=/opt/woordvondst/venv/bin/gunicorn --workers 2 --bind 127.0.0.1:8095 --no-control-socket --access-logfile - wsgi:app
 Restart=on-failure
 RestartSec=3
 # Afscherming
