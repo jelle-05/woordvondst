@@ -23,10 +23,7 @@ systemctl stop woordvondst
 rm -rf app.old && mv app app.old && mv app.new app
 chown -R woordvondst: /opt/woordvondst/app
 chmod +x app/deploy/backup.sh
-# Databasemigraties één keer draaien (niet in twee gunicorn-workers tegelijk)
-systemd-run --quiet --wait --pipe -p User=woordvondst -p EnvironmentFile=/etc/woordvondst.env \
-  -p WorkingDirectory=/opt/woordvondst/app /opt/woordvondst/venv/bin/python -c \
-  "from woordvondst import create_app; create_app(); print('database bijgewerkt')"
+bash app/deploy/migrate.sh
 systemctl start woordvondst
 sleep 2
 systemctl is-active woordvondst
