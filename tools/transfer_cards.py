@@ -9,6 +9,7 @@ woordenboeken los van elkaar geïmporteerd zijn. Kaarten die al bestaan (zelfde 
 import json
 import sqlite3
 import sys
+from pathlib import Path
 
 CARD_COLS = ["word", "word_norm", "pos", "definition", "source_definition", "source", "source_url", "labels",
              "book", "sentence", "sentence_form", "variants", "options", "fsrs", "due", "created_at", "updated_at"]
@@ -18,6 +19,9 @@ REVIEW_COLS = ["reviewed_at", "mode", "result", "rating", "answer_text", "due_af
 def connect(path):
     c = sqlite3.connect(path)
     c.row_factory = sqlite3.Row
+    dict_file = Path(path).with_name("woordenboek.sqlite")   # woordenboek staat in een eigen bestand
+    if dict_file.exists():
+        c.execute("ATTACH DATABASE ? AS dict", (str(dict_file),))
     return c
 
 

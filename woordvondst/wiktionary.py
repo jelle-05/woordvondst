@@ -18,7 +18,7 @@ import re
 from pathlib import Path
 from urllib.parse import quote
 
-from .db import get_db, jdump, norm
+from .db import get_db, jdump, norm, relink_cards
 
 SOURCE = "WikiWoordenboek"
 
@@ -183,6 +183,7 @@ def import_wiktionary(path: Path, progress=None) -> dict:
     links = {(f, l) for f, l in form_links if l in lemmas and f}
     db.executemany("INSERT OR IGNORE INTO dict_forms (form_norm, lemma_norm) VALUES (?,?)", sorted(links))
     stats["forms"] = len(links)
+    relink_cards(db)
     db.commit()
     db.execute("ANALYZE")
     return stats

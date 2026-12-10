@@ -110,6 +110,67 @@ def test_manual_card(client):
     assert "zwerk" in client.get("/woorden").get_data(as_text=True)
 
 
+OLD_LAYOUT = """
+CREATE TABLE dict_entries (id INTEGER PRIMARY KEY, lemma TEXT NOT NULL, lemma_norm TEXT NOT NULL,
+    pos TEXT NOT NULL DEFAULT '', sense_no INTEGER NOT NULL DEFAULT 1, definition TEXT NOT NULL,
+    labels TEXT NOT NULL DEFAULT '[]', synonyms TEXT NOT NULL DEFAULT '[]', options TEXT NOT NULL DEFAULT '[]',
+    source TEXT NOT NULL DEFAULT '', source_url TEXT NOT NULL DEFAULT '', example TEXT NOT NULL DEFAULT '');
+CREATE TABLE dict_forms (form_norm TEXT NOT NULL, lemma_norm TEXT NOT NULL, PRIMARY KEY (form_norm, lemma_norm));
+CREATE TABLE cards (id INTEGER PRIMARY KEY, word TEXT NOT NULL, word_norm TEXT NOT NULL, pos TEXT NOT NULL DEFAULT '',
+    definition TEXT NOT NULL, source_definition TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '',
+    source_url TEXT NOT NULL DEFAULT '', labels TEXT NOT NULL DEFAULT '[]',
+    dict_entry_id INTEGER REFERENCES dict_entries(id) ON DELETE SET NULL, book TEXT NOT NULL DEFAULT '',
+    sentence TEXT NOT NULL DEFAULT '', sentence_form TEXT NOT NULL DEFAULT '', variants TEXT NOT NULL DEFAULT '[]',
+    options TEXT NOT NULL DEFAULT '[]', fsrs TEXT NOT NULL, due TEXT NOT NULL, fsrs_use TEXT NOT NULL DEFAULT '',
+    due_use TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE reviews (id INTEGER PRIMARY KEY, card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    reviewed_at TEXT NOT NULL, mode TEXT NOT NULL, result TEXT NOT NULL, rating INTEGER NOT NULL,
+    answer_text TEXT NOT NULL DEFAULT '', due_after TEXT NOT NULL, track TEXT NOT NULL DEFAULT 'betekenis');
+INSERT INTO dict_entries (id, lemma, lemma_norm, definition, source) VALUES (7, 'ketterij', 'ketterij', 'Dwaalleer.', 'Test');
+INSERT INTO dict_forms VALUES ('ketterijen', 'ketterij'), ('ketterij', 'ketterij');
+INSERT INTO cards (id, word, word_norm, definition, source_definition, dict_entry_id, fsrs, due, created_at, updated_at)
+    VALUES (1, 'ketterij', 'ketterij', 'Afwijkende leer.', 'Dwaalleer.', 7, '{}', 'x', 'x', 'x');
+INSERT INTO reviews (card_id, reviewed_at, mode, result, rating, due_after) VALUES (1, 'x', 'open', 'wist', 3, 'x');
+"""
+
+
+def test_dictionary_split_migration(tmp_path):
+    import sqlite3
+    old = sqlite3.connect(tmp_path / "w.sqlite")
+    old.executescript(OLD_LAYOUT)
+    old.close()
+    app = create_app({"TESTING": True, "DATABASE": str(tmp_path / "w.sqlite")})
+    assert (tmp_path / "woordenboek.sqlite").exists()
+    with app.app_context():
+        db = get_db()
+        main_tables = {r[0] for r in db.execute("SELECT name FROM main.sqlite_master WHERE type='table'")}
+        assert "dict_entries" not in main_tables and "dict_forms" not in main_tables
+        assert not db.execute("PRAGMA main.foreign_key_list(cards)").fetchall()
+        card = db.execute("SELECT * FROM cards WHERE id = 1").fetchone()
+        assert card["dict_entry_id"] == 7 and card["definition"] == "Afwijkende leer."
+        assert db.execute("SELECT COUNT(*) FROM reviews WHERE card_id = 1").fetchone()[0] == 1
+        assert db.execute("SELECT lemma_norm FROM dict_forms WHERE form_norm='ketterijen'").fetchone()[0] == "ketterij"
+        # Kaart verwijderen ruimt de geschiedenis nog steeds op (foreign key binnen main)
+        db.execute("DELETE FROM cards WHERE id = 1")
+        assert db.execute("SELECT COUNT(*) FROM reviews").fetchone()[0] == 0
+    # Tweede start: niets meer te doen
+    create_app({"TESTING": True, "DATABASE": str(tmp_path / "w.sqlite")})
+
+
+def test_relink_after_reimport(app):
+    from woordvondst.db import relink_cards
+    from woordvondst.views import create_card
+    with app.app_context():
+        db = get_db()
+        e = db.execute("SELECT * FROM dict_entries WHERE lemma='ketterij' AND sense_no=1").fetchone()
+        cid = create_card(word="ketterij", pos="zn", definition="Eigen uitleg.", source_definition=e["definition"],
+                          dict_entry_id=e["id"])
+        # Woordenboek opnieuw geïmporteerd: zelfde betekenis krijgt een ander id
+        db.execute("UPDATE dict_entries SET id = id + 1000 WHERE id = ?", (e["id"],))
+        relink_cards(db)
+        assert db.execute("SELECT dict_entry_id FROM cards WHERE id=?", (cid,)).fetchone()[0] == e["id"] + 1000
+
+
 def test_srs_mapping_intervals():
     fresh, _ = srs.new_card()
     good, due_good, *_ = srs.review(fresh, "wist")
