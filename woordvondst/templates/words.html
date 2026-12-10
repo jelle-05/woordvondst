@@ -10,8 +10,18 @@
   <div class="search-box">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
     <input name="q" type="search" value="{{ q }}" placeholder="Zoek in woorden, uitleg of boek" enterkeyhint="search">
+    {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
   </div>
 </form>
+
+<nav class="filter-chips" aria-label="Filter">
+  {% set total = counts.values() | sum %}
+  {% for key, label in [('', 'Alle'), ('actief', 'Op je pad'), ('wachtrij', 'Wachtrij'), ('afgestudeerd', 'Afgestudeerd')] %}
+    <a class="fchip {{ 'is-on' if status == key }}" href="{{ url_for('main.words', status=key or none, q=q or none) }}">
+      {{ label }} <span>{{ counts.get(key, 0) if key else total }}</span></a>
+  {% endfor %}
+  <a class="fchip fchip-path" href="{{ url_for('main.path') }}">Pad →</a>
+</nav>
 
 {% if cards %}
   <ul class="wordlist">
@@ -19,8 +29,13 @@
       <li>
         <a href="{{ url_for('main.card', card_id=c.id) }}">
           <span class="wl-word">{{ c.word }}</span>
-          {% set m = c.fsrs | mastery %}
-          <span class="mastery mastery-{{ m }}">{{ mastery_labels[m] }}</span>
+          {% if c.status == 'wachtrij' %}
+            <span class="mastery mastery-wachtrij">{{ 'Voorrang' if c.priority else 'Wachtrij' }}</span>
+          {% else %}
+            {% set pr = progress[c.id] %}
+            <span class="mastery mastery-{{ pr.state }}">{{ mastery_labels[pr.state] }}</span>
+            <span class="wl-bar"><span style="width: {{ pr.pct }}%"></span></span>
+          {% endif %}
           <span class="wl-def">{{ c.definition }}</span>
           {% if c.book %}<span class="wl-book">{{ c.book }}</span>{% endif %}
         </a>

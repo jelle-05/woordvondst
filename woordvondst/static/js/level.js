@@ -64,6 +64,11 @@
     const data = await r.json().catch(() => ({ ok: false, error: "Geen verbinding." }));
     if (data.gained) flash(`+${data.gained} XP`);
     if (data.rank) updateRank(data.rank);
+    if (data.path) {
+      const { event, word } = data.path;
+      setTimeout(() => flash(event === "afgestudeerd" ? `Afgestudeerd: ${word}!` : `${word} gaat terug op je pad`,
+        event === "afgestudeerd" ? "rank" : "xp"), 1500);
+    }
     return data;
   }
 
@@ -149,7 +154,8 @@
     const retry = !!answers[`ophalen:${item.id}`];
     const answer = h("textarea", { rows: 2, placeholder: "Typ je uitleg, of bedenk hem in gedachten", class: "answer-box" });
     const card = h("section", { class: "quiz-card" },
-      h("span", { class: `label ${item.new ? "label-new" : ""}` }, retry ? "nog een keer" : item.new ? "nieuw" : "herhaling"),
+      h("span", { class: `label ${item.new ? "label-new" : item.check ? "label-check" : ""}` },
+        retry ? "nog een keer" : item.new ? "nieuw" : item.check ? "controle · afgestudeerd" : "herhaling"),
       h("h1", { class: "headword headword-xl" }, item.word),
       h("p", { class: "muted" }, posLabel(item.pos)),
       h("p", { class: "quiz-ask" }, "Wat betekent dit woord?"),
@@ -413,5 +419,21 @@
     window.location.href = root.dataset.doneUrl;
   }
 
-  next();
+  // Startscherm met het pad, zolang het level nog niet begonnen is
+  const startScreen = document.querySelector("[data-level-start]");
+  const begun = Object.keys(answers).length > 0 || (state.wordle && state.wordle.guesses && state.wordle.guesses.length > 0);
+  if (startScreen && !extra && !begun) {
+    startScreen.hidden = false;
+    root.classList.add("is-waiting");
+    setActions(btn("Start level", "btn-primary btn-block", () => {
+      startScreen.hidden = true;
+      root.classList.remove("is-waiting");
+      const key = order.find((k) => remaining(k).length > 0);
+      if (!key) return finish();
+      drawPath(key);
+      run(key);
+    }));
+  } else {
+    next();
+  }
 })();

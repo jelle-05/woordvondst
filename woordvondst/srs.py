@@ -94,6 +94,20 @@ def retrievability(fsrs_json: str, now: datetime | None = None) -> float:
         return 0.0
 
 
+GRADUATE_DAYS = 21   # afgestudeerd = de planning verwacht dat je het over 3 weken nog weet (in beide sporen)
+
+
+def stability(fsrs_json: str | None) -> float:
+    try:
+        return float(Card.from_json(fsrs_json).stability or 0) if fsrs_json else 0.0
+    except Exception:
+        return 0.0
+
+
+def is_graduated(fsrs_json: str | None, fsrs_use_json: str | None) -> bool:
+    return stability(fsrs_json) >= GRADUATE_DAYS and stability(fsrs_use_json) >= GRADUATE_DAYS
+
+
 def mastery(fsrs_json: str | None, reviewed: bool = True) -> str:
     """Woordbeheersing uit de FSRS-stabiliteit (in dagen)."""
     if not fsrs_json or not reviewed:

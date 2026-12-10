@@ -13,6 +13,19 @@ live op https://woorden.jellebol.nl.
 3. **Installeerbaar als app (PWA)** — manifest, iconen, service worker, offline-pagina; delen naar Woordvondst
    (`/deel`) met de zin mee naar het bewaarscherm. Statische bestanden met versie in de URL.
 
+4. **Woordpad (Duolingo-achtig)** — wachtrij met 4 nieuwe woorden per dag (instelbaar, met rem bij veel
+   herhalingen), eenheden van 8 in willekeurige volgorde, afstuderen bij ≥ 3 weken in beide sporen, korte controles
+   daarna. Pad op het startscherm van het level en op `/pad`.
+
+## Wow-ideeën (10 december 2026)
+
+- **Camera op de boekpagina** — tekstherkenning in de browser; markeert bewaarde en waarschijnlijk onbekende woorden.
+- **Woordenschat-schatting en jaaroverzicht** — adaptieve test op frequentielijst ("je kent ±41.000 woorden").
+- **Hoofdstuk voorbereiden** — plak/deel een hoofdstuk; voorspel onbekende woorden en leer ze vooraf.
+- **Hardop oefenen** — Web Speech API (nl-NL) voor uitspraak en antwoorden.
+- **Woordweb** — interactieve kaart van je woorden via herkomst en verwantschap.
+- **Geheugen in beeld** — vergeetcurve per woord en een "geheugenstand" op het startscherm.
+
 ## Eerst oppakken
 
 - Nog leeg: kies uit de lijsten hieronder.

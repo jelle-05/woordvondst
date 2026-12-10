@@ -6,6 +6,24 @@
   <div class="extra-banner">Extra oefenen · telt niet mee voor XP of planning</div>
 {% else %}
   {% include "_rank.html" %}
+  {% set p = plan.ophalen %}
+  {% set checks = p | selectattr('check') | list | length %}
+  {% set reviews = p | length - new_today - checks %}
+  {% set use = (plan.omgekeerd | length) + (plan.invul | length) %}
+  <section class="level-start" data-level-start hidden>
+    <div class="start-card">
+      <p class="round-kicker">Level van vandaag</p>
+      <ul class="start-mix">
+        {% if new_today %}<li class="mix-new"><b>{{ new_today }}</b> nieuw</li>{% endif %}
+        {% if reviews %}<li><b>{{ reviews }}</b> {{ 'herhaling' if reviews == 1 else 'herhalingen' }}</li>{% endif %}
+        {% if use %}<li><b>{{ use }}</b> zelf gebruiken</li>{% endif %}
+        {% if checks %}<li class="mix-check"><b>{{ checks }}</b> {{ 'controle' if checks == 1 else 'controles' }}</li>{% endif %}
+        {% if plan.wordle %}<li>woord van de dag</li>{% endif %}
+      </ul>
+      <p class="muted small">± 5 minuten · <a href="{{ url_for('main.path') }}">je hele pad</a></p>
+    </div>
+    {% if path.units %}{% include "_path.html" %}{% endif %}
+  </section>
 {% endif %}
 
 <div class="level" id="level"

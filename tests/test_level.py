@@ -37,7 +37,7 @@ def make_due_cards(app, words=("lankmoedig", "weemoed", "dwepen", "schroom", "om
                               sentence="Zij dweepte met die band." if w == "dwepen" else "",
                               sentence_form="dweepte" if w == "dwepen" else "",
                               options=json.loads(e["options"]))
-            db.execute("UPDATE cards SET due = ? WHERE id = ?", (srs.iso(srs.now_utc()), cid))
+            db.execute("UPDATE cards SET due = ?, status = 'actief', unit = 1 WHERE id = ?", (srs.iso(srs.now_utc()), cid))
             ids.append(cid)
         db.commit()
         return ids
@@ -165,6 +165,7 @@ def test_wordle_not_from_todays_level(app, client):
             cid = create_card(word=w, pos=e["pos"], definition=e["definition"], dict_entry_id=e["id"])
             db.execute("""INSERT INTO reviews (card_id, reviewed_at, mode, result, rating, due_after)
                           VALUES (?, 'x', 'open', 'wist', 3, 'x')""", (cid,))
+            db.execute("UPDATE cards SET status = 'actief', unit = 1, due = '2999-01-01' WHERE id = ?", (cid,))
             later.append(cid)
         db.commit()
     client.get("/vandaag")
@@ -180,6 +181,98 @@ def test_wordle_not_from_todays_level(app, client):
     assert not post(client, "/api/level/wordle", {"guess": target[:-1]})["ok"]
     with app.app_context():
         assert "wordle" not in json.loads(level.get_day(srs.local_date())["state"])
+
+
+def queue_cards(app, words):
+    with app.app_context():
+        db = get_db()
+        ids = []
+        for w in words:
+            e = db.execute("SELECT * FROM dict_entries WHERE lemma = ? ORDER BY sense_no LIMIT 1", (w,)).fetchone()
+            ids.append(create_card(word=w, pos=e["pos"], definition=e["definition"], dict_entry_id=e["id"]))
+        return ids
+
+
+DEMO_WORDS = ("ketterij", "lankmoedig", "weemoed", "schoft", "ijdel", "weleer", "ootmoedig", "dwepen", "nijd", "schroom")
+
+
+def test_intake_four_new_per_day_and_units(app, client):
+    ids = queue_cards(app, DEMO_WORDS)
+    client.get("/vandaag")
+    client.get("/vandaag")   # nog een keer openen voegt niets toe
+    with app.app_context():
+        db = get_db()
+        active = db.execute("SELECT id, unit, introduced_on FROM cards WHERE status = 'actief'").fetchall()
+        assert len(active) == 4 and all(r["unit"] == 1 for r in active)
+        assert db.execute("SELECT COUNT(*) FROM cards WHERE status = 'wachtrij'").fetchone()[0] == 6
+        plan = json.loads(level.get_day(srs.local_date())["plan"])
+        assert sorted(i["id"] for i in plan["ophalen"]) == sorted(r["id"] for r in active)
+        assert all(i["new"] for i in plan["ophalen"])
+        # Instelbaar: meer per dag geeft dezelfde dag extra instroom (idempotent per dag)
+        level.set_setting("nieuw_per_dag", "6")
+        assert len(level.intake(srs.local_date())) == 2
+        # Eenheden van 8: woord 9 en 10 komen in eenheid 2
+        level.set_setting("nieuw_per_dag", "10")
+        level.intake(srs.local_date())
+        units = [r[0] for r in db.execute("SELECT unit FROM cards ORDER BY unit")]
+        assert units.count(1) == 8 and units.count(2) == 2
+    assert len(ids) == 10
+
+
+def test_priority_goes_first(app, client):
+    ids = queue_cards(app, DEMO_WORDS)
+    client.post(f"/kaart/{ids[-1]}/voorrang", data={"csrf": client.token})
+    client.get("/vandaag")
+    with app.app_context():
+        assert get_db().execute("SELECT status FROM cards WHERE id = ?", (ids[-1],)).fetchone()[0] == "actief"
+
+
+def test_brake_when_many_reviews_due(app, client):
+    with app.app_context():
+        db = get_db()
+        for i in range(14):   # 14 herhalingen staan klaar
+            cid = create_card(word=f"woord{i}", pos="zn", definition=f"Uitleg {i}.")
+            db.execute("UPDATE cards SET status='actief', unit=1, due=? WHERE id=?", (srs.iso(srs.now_utc()), cid))
+            db.execute("INSERT INTO reviews (card_id, reviewed_at, mode, result, rating, due_after) VALUES (?, 'x', 'open', 'wist', 3, 'x')", (cid,))
+        db.commit()
+    queue_cards(app, DEMO_WORDS)
+    client.get("/vandaag")
+    with app.app_context():
+        assert get_db().execute("SELECT COUNT(*) FROM cards WHERE introduced_on = ? AND word NOT LIKE 'woord%'",
+                                (srs.local_date(),)).fetchone()[0] == 2   # 16 - 14
+        plan = json.loads(level.get_day(srs.local_date())["plan"])
+        assert len(plan["ophalen"]) == level.MAX_RECALL
+
+
+def test_graduate_check_and_fall_back(app, client):
+    from fsrs import Card, State
+    from datetime import timedelta
+    ids = make_due_cards(app, ("lankmoedig", "weemoed", "dwepen", "schroom", "omineus", "ketterij"))
+    strong = Card(stability=40.0, difficulty=5.0, state=State.Review, step=None,
+                  due=srs.now_utc() - timedelta(minutes=1), last_review=srs.now_utc() - timedelta(days=40)).to_json()
+    with app.app_context():
+        db = get_db()
+        db.execute("UPDATE cards SET fsrs = ?, fsrs_use = ?, due = ? WHERE id = ?",
+                   (strong, strong, srs.iso(srs.now_utc()), ids[0]))
+        db.execute("INSERT INTO reviews (card_id, reviewed_at, mode, result, rating, due_after) VALUES (?, 'x', 'open', 'wist', 3, 'x')", (ids[0],))
+        assert level.update_status(ids[0]) == "afgestudeerd"
+        db.commit()
+    client.get("/vandaag")
+    with app.app_context():
+        plan = json.loads(level.get_day(srs.local_date())["plan"])
+    item = next(i for i in plan["ophalen"] if i["id"] == ids[0])
+    assert item["check"]
+    r = post(client, "/api/level/answer", {"round": "ophalen", "id": ids[0], "result": "opnieuw"})
+    assert r["path"] == {"event": "terug", "word": "lankmoedig"}
+    html = client.get("/pad").get_data(as_text=True)
+    assert "Eenheid 1" in html and "Wachtrij" in html
+
+
+def test_path_page_and_setting(client):
+    assert "Nieuwe woorden per dag" in client.get("/pad").get_data(as_text=True)
+    r = client.post("/pad", data={"csrf": client.token, "nieuw_per_dag": "6"})
+    assert r.status_code == 302
+    assert 'value="6" selected' in client.get("/pad").get_data(as_text=True)
 
 
 def test_ranks():

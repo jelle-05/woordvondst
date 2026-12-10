@@ -60,8 +60,8 @@ def register(app):
                               source_definition=e["definition"], source=e["source"], source_url=e["source_url"],
                               labels=e["labels"], dict_entry_id=e["id"], options=jload(e["options"]))
             now = srs.now_utc()
-            db.execute("UPDATE cards SET due = ?, fsrs = ? WHERE id = ?",
-                       (srs.iso(now), Card(card_id=cid, due=now).to_json(), cid))
+            db.execute("UPDATE cards SET due = ?, fsrs = ?, status = 'actief', introduced_on = ?, unit = 1 WHERE id = ?",
+                       (srs.iso(now), Card(card_id=cid, due=now).to_json(), srs.local_date(), cid))
         db.commit()
         click.echo("Demokaarten klaargezet.")
 

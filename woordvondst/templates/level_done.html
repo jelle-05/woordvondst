@@ -17,6 +17,11 @@
 
 {% include "_rank.html" %}
 
+{% if path.units %}
+  <h2 class="section-title">Je pad <a class="small" href="{{ url_for('main.path') }}">alles bekijken</a></h2>
+  {% include "_path.html" %}
+{% endif %}
+
 <section class="calendar">
   <h2 class="cal-title">{{ cal.title }}</h2>
   <div class="cal-grid">

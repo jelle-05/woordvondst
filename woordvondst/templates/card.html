@@ -42,10 +42,27 @@
       </details>
     {% endif %}
 
+    <div class="card-path card-path-{{ card.status }}">
+      {% if card.status == 'wachtrij' %}
+        <span><b>In de wachtrij</b>{% if card.priority %} · met voorrang{% endif %}</span>
+        {% if not card.priority %}
+          <form method="post" action="{{ url_for('main.prioritize', card_id=card.id) }}">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+            <button class="btn btn-soft btn-sm">Voorrang geven</button>
+          </form>
+        {% endif %}
+      {% elif card.status == 'afgestudeerd' %}
+        <span><b>Afgestudeerd</b> op {{ card.graduated_on }} · eenheid {{ card.unit }}</span>
+      {% else %}
+        <span><b>Op je pad</b> · eenheid {{ card.unit }}</span>
+        <span class="uw-bar" title="{{ card.progress.pct }}% naar afstuderen"><span style="width: {{ card.progress.pct }}%"></span></span>
+      {% endif %}
+    </div>
+
     <dl class="facts">
       <div><dt>Betekenis kennen</dt><dd><span class="mastery mastery-{{ card.mastery }}">{{ mastery_labels[card.mastery] }}</span></dd></div>
       <div><dt>Zelf gebruiken</dt><dd>{% if card.fsrs_use %}<span class="mastery mastery-{{ card.mastery_use }}">{{ mastery_labels[card.mastery_use] }}</span>{% else %}<span class="muted small">start na eerste keer goed</span>{% endif %}</dd></div>
-      <div><dt>Volgende keer</dt><dd>{{ card.due | due }}</dd></div>
+      <div><dt>Volgende keer</dt><dd>{{ 'na instromen' if card.status == 'wachtrij' else card.due | due }}</dd></div>
       <div><dt>Geoefend</dt><dd>{{ reviews | length }}×</dd></div>
       <div><dt>Meerkeuze</dt><dd>{{ 'beschikbaar' if has_mc else 'alleen open vraag' }}</dd></div>
       <div><dt>Bron</dt><dd>{% if card.source_url %}<a href="{{ card.source_url }}" target="_blank" rel="noopener">{{ card.source }}</a>{% else %}{{ card.source or '—' }}{% endif %}</dd></div>

@@ -49,13 +49,17 @@ def nav_counts():
             n = 0
         else:
             now = srs.iso(srs.now_utc())
-            n = db.execute("SELECT COUNT(*) FROM cards WHERE due <= ? OR (due_use != '' AND due_use <= ?)",
-                           (now, now)).fetchone()[0]
+            n = db.execute("""SELECT COUNT(*) FROM cards WHERE status = 'actief'
+                              AND (due <= ? OR (due_use != '' AND due_use <= ?))""", (now, now)).fetchone()[0]
+            if not day:   # instroom van vandaag nog niet gebeurd
+                n += min(level.new_per_day(),
+                         db.execute("SELECT COUNT(*) FROM cards WHERE status = 'wachtrij'").fetchone()[0])
             if not n and db.execute("SELECT 1 FROM reviews LIMIT 1").fetchone():
                 n = 1   # er is altijd een dagelijks level zodra je iets geoefend hebt
     except Exception:
         n = 0
-    return {"due_count": n, "pos_labels": POS_LABELS, "mastery_labels": dict(srs.MASTERY)}
+    return {"due_count": n, "pos_labels": POS_LABELS,
+            "mastery_labels": {**dict(srs.MASTERY), "afgestudeerd": "Afgestudeerd", "wachtrij": "Wachtrij"}}
 
 
 # ---------------------------------------------------------------- Opzoeken
@@ -232,7 +236,7 @@ def save_entry(entry_id):
                 sentence_form=f["sentence_form"],
                 options=f["options"] if len(f["options"]) >= 3 else jload(entry["options"]),
             )
-            flash(f"‘{entry['lemma']}’ is bewaard. Je oefent het vanaf morgen.")
+            flash(f"‘{entry['lemma']}’ is bewaard en staat in je wachtrij.")
             return redirect(url_for("main.card", card_id=card_id))
 
     card = {
@@ -260,7 +264,7 @@ def new_card():
                 word=f["word"], pos=f["pos"], definition=f["definition"], source="Eigen kaart",
                 book=f["book"], sentence=f["sentence"], sentence_form=f["sentence_form"], options=f["options"],
             )
-            flash(f"‘{f['word']}’ is bewaard. Je oefent het vanaf morgen.")
+            flash(f"‘{f['word']}’ is bewaard en staat in je wachtrij.")
             return redirect(url_for("main.card", card_id=card_id))
     else:
         card = {"word": request.args.get("woord", ""), "pos": "", "definition": "", "book": last_book(),
@@ -318,6 +322,7 @@ def card(card_id):
     data["mastery_use"] = srs.mastery(row["fsrs_use"], bool(row["fsrs_use"]) and any(r["track"] == "gebruik" for r in reviews))
     data["options"] = jload(row["options"])
     data["labels"] = jload(row["labels"])
+    data["progress"] = level.word_progress(row, {card_id} if has_meaning else set())
     has_mc = options_for(row, 0) is not None
     return render_template(
         "card.html", card=data, reviews=reviews, edit=edit, has_mc=has_mc,
@@ -350,22 +355,44 @@ def today():
 
     row = level.get_or_create_day(date, include_new=request.args.get("ook_nieuw") == "1")
     if row is None:
-        db = get_db()
-        now = srs.now_utc()
-        new_waiting = db.execute(
-            "SELECT COUNT(*) FROM cards WHERE NOT EXISTS (SELECT 1 FROM reviews r WHERE r.card_id = cards.id)"
-        ).fetchone()[0]
-        total = db.execute("SELECT COUNT(*) FROM cards").fetchone()[0]
-        nxt = db.execute("SELECT due FROM cards WHERE due > ? ORDER BY due LIMIT 1", (srs.iso(now),)).fetchone()
-        return render_template("today_empty.html", total=total, new_waiting=new_waiting,
-                               next_due=nxt["due"] if nxt else None, rank=rank)
+        total = get_db().execute("SELECT COUNT(*) FROM cards").fetchone()[0]
+        return render_template("today_empty.html", total=total, rank=rank, path=level.path_info(window=True))
     if row["completed_at"]:
         return render_template(
             "level_done.html", day=row, rank=rank, cal=level.month_calendar(date),
             streak=level.streak_of_stars(date), state=jload(row["state"], {}), plan=jload(row["plan"], {}),
+            path=level.path_info(window=True),
         )
-    return render_template("today.html", plan=level.public_plan(jload(row["plan"], {})),
-                           state=jload(row["state"], {}), rank=rank, extra=False)
+    plan = jload(row["plan"], {})
+    return render_template("today.html", plan=level.public_plan(plan), state=jload(row["state"], {}), rank=rank,
+                           extra=False, path=level.path_info(window=True),
+                           new_today=sum(1 for i in plan.get("ophalen", []) if i.get("new")))
+
+
+@bp.route("/pad", methods=["GET", "POST"])
+@login_required
+def path():
+    if request.method == "POST":
+        try:
+            n = max(0, min(20, int(request.form.get("nieuw_per_dag", ""))))
+        except ValueError:
+            n = level.NEW_PER_DAY
+        level.set_setting("nieuw_per_dag", str(n))
+        flash(f"Je leert voortaan {n} nieuwe {'woord' if n == 1 else 'woorden'} per dag.")
+        return redirect(url_for("main.path"))
+    return render_template("path.html", path=level.path_info(), choices=[2, 3, 4, 5, 6, 8, 10])
+
+
+@bp.route("/kaart/<int:card_id>/voorrang", methods=["POST"])
+@login_required
+def prioritize(card_id):
+    db = get_db()
+    row = db.execute("SELECT word, status FROM cards WHERE id = ?", (card_id,)).fetchone()
+    if row and row["status"] == "wachtrij":
+        db.execute("UPDATE cards SET priority = 1 WHERE id = ?", (card_id,))
+        db.commit()
+        flash(f"‘{row['word']}’ komt bij de volgende nieuwe woorden als eerste aan de beurt.")
+    return redirect(url_for("main.card", card_id=card_id))
 
 
 def _json_error(msg, code=400):
@@ -411,14 +438,21 @@ def api_finish():
 @login_required
 def words():
     q = request.args.get("q", "").strip()
+    status = request.args.get("status", "")
+    status = status if status in ("wachtrij", "actief", "afgestudeerd") else ""
     db = get_db()
+    where, args = [], []
     if q:
         like = f"%{norm(q)}%"
-        rows = db.execute(
-            """SELECT * FROM cards WHERE word_norm LIKE ? OR lower(definition) LIKE ? OR lower(book) LIKE ?
-               OR lower(sentence) LIKE ? ORDER BY word_norm""",
-            (like, f"%{q.lower()}%", f"%{q.lower()}%", f"%{q.lower()}%"),
-        ).fetchall()
-    else:
-        rows = db.execute("SELECT * FROM cards ORDER BY created_at DESC, id DESC").fetchall()
-    return render_template("words.html", cards=rows, q=q)
+        where.append("(word_norm LIKE ? OR lower(definition) LIKE ? OR lower(book) LIKE ? OR lower(sentence) LIKE ?)")
+        args += [like, f"%{q.lower()}%", f"%{q.lower()}%", f"%{q.lower()}%"]
+    if status:
+        where.append("status = ?")
+        args.append(status)
+    order = "word_norm" if q else "created_at DESC, id DESC"
+    rows = db.execute(f"SELECT * FROM cards {'WHERE ' + ' AND '.join(where) if where else ''} ORDER BY {order}",
+                      args).fetchall()
+    reviewed = {r[0] for r in db.execute("SELECT DISTINCT card_id FROM reviews WHERE track = 'betekenis'")}
+    progress = {c["id"]: level.word_progress(c, reviewed) for c in rows}
+    counts = dict(db.execute("SELECT status, COUNT(*) FROM cards GROUP BY status").fetchall())
+    return render_template("words.html", cards=rows, q=q, status=status, counts=counts, progress=progress)

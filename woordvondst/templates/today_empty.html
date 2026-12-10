@@ -8,15 +8,14 @@
   </div>
   {% if total == 0 %}
     <p class="empty-title">Nog geen level</p>
-    <p class="muted">Zoek een woord op en bewaar het. Vanaf morgen staat hier elke dag een level met jouw woorden.</p>
+    <p class="muted">Zoek een woord op en bewaar het. Het komt in je wachtrij, en elke dag stromen er
+      {{ path.per_day }} nieuwe woorden je level in.</p>
     <a class="btn btn-primary" href="{{ url_for('main.lookup') }}">Woord opzoeken</a>
   {% else %}
-    <p class="empty-title">Je eerste level komt morgen</p>
-    <p class="muted">
-      {{ new_waiting }} nieuw{{ 'e woorden staan' if new_waiting != 1 else ' woord staat' }} klaar.
-      Nieuwe woorden komen de dag na het bewaren voor het eerst terug.
-    </p>
-    <a class="btn btn-soft" href="{{ url_for('main.today', ook_nieuw=1) }}">Toch nu spelen</a>
+    <p class="empty-title">Niets te doen vandaag</p>
+    <p class="muted">Geen herhalingen en geen woorden in je wachtrij. Bewaar nieuwe woorden, dan stromen ze morgen in.</p>
+    <a class="btn btn-soft" href="{{ url_for('main.today', extra=1) }}">Extra oefenen</a>
   {% endif %}
 </div>
+{% if path.units %}{% include "_path.html" %}{% endif %}
 {% endblock %}

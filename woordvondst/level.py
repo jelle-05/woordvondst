@@ -18,10 +18,13 @@ from . import srs
 from .db import get_db, jdump, jload, norm
 from .options import options_for
 
-MAX_RECALL = 12
+MAX_RECALL = 16       # ophaalvragen per level: herhalingen + nieuwe woorden samen (±5 minuten)
 MIN_RECALL = 5
 MAX_USE = 6
 MIN_USE = 3
+MAX_CHECK = 2         # afgestudeerde woorden die per dag als korte controle terugkomen
+NEW_PER_DAY = 4       # standaard; instelbaar op het pad
+UNIT_SIZE = 8
 
 XP = {"wist": 10, "hint_goed": 5, "opnieuw": 1, "hint_fout": 1, "gegokt": 1,
       "gebruik_goed": 15, "gebruik_hint": 8, "gebruik_fout": 1, "koppel_paar": 5, "afronden": 20}
@@ -76,6 +79,139 @@ def streak_of_stars(today: str) -> int:
         n += 1
         d -= timedelta(days=1)
     return n
+
+
+# ------------------------------------------------------------------ pad: wachtrij -> actief -> afgestudeerd
+
+def setting(key: str, default: str) -> str:
+    row = get_db().execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    return row[0] if row else default
+
+
+def set_setting(key: str, value: str):
+    db = get_db()
+    db.execute("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+               (key, value))
+    db.commit()
+
+
+def new_per_day() -> int:
+    try:
+        return max(0, min(20, int(setting("nieuw_per_dag", str(NEW_PER_DAY)))))
+    except ValueError:
+        return NEW_PER_DAY
+
+
+def _assign_units(db, card_ids: list[int]):
+    taken = db.execute("SELECT COUNT(*) FROM cards WHERE unit IS NOT NULL").fetchone()[0]
+    for i, cid in enumerate(card_ids):
+        db.execute("UPDATE cards SET unit = ? WHERE id = ?", ((taken + i) // UNIT_SIZE + 1, cid))
+
+
+def ensure_path_setup():
+    """Eenmalig bij de overstap naar het pad: woorden die je al geoefend hebt worden actief (in willekeurige
+    eenheden), de rest gaat de wachtrij in."""
+    db = get_db()
+    if setting("pad_ingevoerd", ""):
+        return
+    reviewed = {r[0] for r in db.execute("SELECT DISTINCT card_id FROM reviews")}
+    active = [r["id"] for r in db.execute("SELECT id, fsrs FROM cards ORDER BY id")
+              if r["id"] in reviewed or srs.stability(r["fsrs"]) > 0]
+    random.Random(42).shuffle(active)
+    today = srs.local_date()
+    for cid in active:   # bewaardatum als instroomdatum, zodat ze de instroom van vandaag niet opsouperen
+        db.execute("UPDATE cards SET status = 'actief', introduced_on = substr(created_at, 1, 10) WHERE id = ?", (cid,))
+    _assign_units(db, active)
+    for cid in active:
+        update_status(cid)
+    # Een nog niet begonnen level van vóór de overstap opnieuw laten opbouwen (met wachtrij en instroom)
+    db.execute("DELETE FROM days WHERE completed_at IS NULL AND state IN ('', '{}')")
+    set_setting("pad_ingevoerd", today)
+
+
+def update_status(card_id: int) -> str | None:
+    """Afstuderen of terug op het pad, na een beoordeling. Geeft 'afgestudeerd' of 'terug' als er iets veranderde."""
+    db = get_db()
+    c = db.execute("SELECT status, fsrs, fsrs_use FROM cards WHERE id = ?", (card_id,)).fetchone()
+    if not c:
+        return None
+    if c["status"] == "wachtrij":   # toch geoefend (bv. extra oefenen of een oud level): dan staat het op het pad
+        db.execute("UPDATE cards SET status = 'actief', priority = 0, introduced_on = ? WHERE id = ?",
+                   (srs.local_date(), card_id))
+        _assign_units(db, [card_id])
+        return None
+    grad = srs.is_graduated(c["fsrs"], c["fsrs_use"])
+    if grad and c["status"] != "afgestudeerd":
+        db.execute("UPDATE cards SET status = 'afgestudeerd', graduated_on = ? WHERE id = ?", (srs.local_date(), card_id))
+        return "afgestudeerd"
+    if not grad and c["status"] == "afgestudeerd":
+        db.execute("UPDATE cards SET status = 'actief', graduated_on = '' WHERE id = ?", (card_id,))
+        return "terug"
+    return None
+
+
+def intake(date: str) -> list[int]:
+    """Nieuwe woorden van vandaag uit de wachtrij halen: maximaal nieuw_per_dag, minder als er al veel
+    herhalingen klaarstaan (rem), voorrang eerst, verder willekeurig. Idempotent per dag."""
+    db = get_db()
+    done_today = db.execute("SELECT COUNT(*) FROM cards WHERE introduced_on = ? AND status != 'wachtrij'",
+                            (date,)).fetchone()[0]
+    now_iso = srs.iso(srs.now_utc())
+    due_reviews = db.execute(
+        "SELECT COUNT(*) FROM cards WHERE status = 'actief' AND due <= ? AND introduced_on != ?", (now_iso, date)
+    ).fetchone()[0]
+    room = min(new_per_day() - done_today, MAX_RECALL - due_reviews - done_today)
+    if room <= 0:
+        return []
+    rng = random.Random(_seed(date, "instroom"))
+    queue = [(r["priority"], rng.random(), r["id"]) for r in
+             db.execute("SELECT id, priority FROM cards WHERE status = 'wachtrij' ORDER BY id")]
+    picked = [cid for _, _, cid in sorted(queue, key=lambda t: (-t[0], t[1]))[:room]]
+    for cid in picked:
+        db.execute("UPDATE cards SET status = 'actief', priority = 0, introduced_on = ?, due = ? WHERE id = ?",
+                   (date, now_iso, cid))
+    _assign_units(db, picked)
+    db.commit()
+    return picked
+
+
+def word_progress(c, reviewed: set) -> dict:
+    """Voortgang van één woord richting afstuderen (0-100), half betekenis en half zelf gebruiken."""
+    if c["status"] == "afgestudeerd":
+        return {"state": "afgestudeerd", "pct": 100}
+    part = lambda js: min(1.0, srs.stability(js) / srs.GRADUATE_DAYS)
+    pct = int(50 * part(c["fsrs"]) + 50 * part(c["fsrs_use"])) if c["id"] in reviewed else 0
+    return {"state": srs.mastery(c["fsrs"], c["id"] in reviewed), "pct": min(pct, 99)}
+
+
+def path_info(window: bool = False) -> dict:
+    """Het pad: eenheden met voortgang, de huidige eenheid en de wachtrij. window=True: alleen rond de huidige."""
+    rows, reviewed = _card_rows()
+    queue = sum(1 for c in rows if c["status"] == "wachtrij")
+    units: dict[int, list] = {}
+    for c in rows:
+        if c["unit"] is not None and c["status"] != "wachtrij":
+            units.setdefault(c["unit"], []).append({"id": c["id"], "word": c["word"], **word_progress(c, reviewed)})
+    out = []
+    for n in sorted(units):
+        words = sorted(units[n], key=lambda w: (-w["pct"], w["word"]))
+        grads = sum(w["state"] == "afgestudeerd" for w in words)
+        full = len(words) >= UNIT_SIZE or (queue == 0 and n == max(units))
+        out.append({"n": n, "words": words, "size": len(words), "graduated": grads,
+                    "pct": int(sum(w["pct"] for w in words) / max(len(words), 1)),
+                    "done": full and grads == len(words)})
+    current = next((u["n"] for u in out if not u["done"]), None)
+    for u in out:
+        u["current"] = u["n"] == current
+    shown = out
+    if window and out:
+        idx = next((i for i, u in enumerate(out) if u["current"]), len(out) - 1)
+        shown = out[max(0, idx - 1): idx + 4]
+    return {"units": shown, "hidden_before": out.index(shown[0]) if shown else 0, "total_units": len(out),
+            "queue": queue, "per_day": new_per_day(),
+            "graduated": sum(1 for c in rows if c["status"] == "afgestudeerd"),
+            "active": sum(1 for c in rows if c["status"] == "actief"),
+            "done_units": sum(u["done"] for u in out)}
 
 
 # ------------------------------------------------------------------ hulpfuncties
@@ -146,12 +282,12 @@ def _seed(date: str, salt: str = "") -> int:
     return int(hashlib.sha256((date + salt).encode()).hexdigest()[:12], 16)
 
 
-def recall_item(card, reviewed: set, extra: bool = False) -> dict:
+def recall_item(card, reviewed: set, extra: bool = False, check: bool = False) -> dict:
     opts = options_for(card, seed=card["id"] * 31 + len(card["fsrs"]))
     return {
         "id": card["id"], "word": card["word"], "pos": card["pos"], "definition": card["definition"],
         "labels": jload(card["labels"]), "sentence": card["sentence"], "sentence_form": card["sentence_form"],
-        "book": card["book"], "options": opts, "new": card["id"] not in reviewed, "extra": extra,
+        "book": card["book"], "options": opts, "new": card["id"] not in reviewed, "extra": extra, "check": check,
     }
 
 
@@ -196,25 +332,31 @@ def wordle_pick(rows, date: str, in_level: set[int] = frozenset(), reviewed: set
 # ------------------------------------------------------------------ plan
 
 def build_plan(date: str, include_new: bool = False) -> dict:
+    intake(date)
     now = srs.now_utc()
     now_iso = srs.iso(now)
     rows, reviewed = _card_rows()
     by_id = {c["id"]: c for c in rows}
+    active = [c for c in rows if c["status"] == "actief"]
+    risk = lambda c: srs.retrievability(c["fsrs"], now)
 
-    due = sorted([c for c in rows if c["due"] <= now_iso], key=lambda c: c["due"])
-    if include_new:
-        due_ids = {c["id"] for c in due}
-        due += [c for c in rows if c["id"] not in reviewed and c["id"] not in due_ids]
-    recall = due[:MAX_RECALL]
-    chosen = {c["id"] for c in recall}
-    if 0 < len(recall) < MIN_RECALL or (not recall and reviewed):
-        extra = sorted([c for c in rows if c["id"] not in chosen and c["id"] in reviewed],
-                       key=lambda c: srs.retrievability(c["fsrs"], now))
+    # Nieuw (nog nooit geoefend) en herhalingen; herhalingen op volgorde van "het eerst vergeten".
+    fresh = [c for c in active if c["id"] not in reviewed and (c["due"] <= now_iso or include_new)]
+    fresh.sort(key=lambda c: c["introduced_on"])
+    fresh = fresh[:MAX_RECALL]
+    reviews = sorted([c for c in active if c["id"] in reviewed and c["due"] <= now_iso], key=risk)
+    recall = reviews[:MAX_RECALL - len(fresh)] + fresh
+    due_ids = {c["id"] for c in recall}
+    if 0 < len(recall) < MIN_RECALL or (not recall and any(c["id"] in reviewed for c in active)):
+        extra = sorted([c for c in active if c["id"] not in due_ids and c["id"] in reviewed], key=risk)
         recall += extra[:MIN_RECALL - len(recall)]
-    recall_items = [recall_item(c, reviewed, extra=c["id"] not in {d["id"] for d in due}) for c in recall]
+    recall_items = [recall_item(c, reviewed, extra=c["id"] not in due_ids) for c in recall]
+    # Afgestudeerd: af en toe een korte controle
+    checks = sorted([c for c in rows if c["status"] == "afgestudeerd" and c["due"] <= now_iso], key=risk)
+    recall_items += [recall_item(c, reviewed, check=True) for c in checks[:MAX_CHECK]]
 
-    # Actief gebruik
-    started = [c for c in rows if c["fsrs_use"]]
+    # Actief gebruik (alleen woorden op het pad; afgestudeerde woorden hebben dit spoor al gehaald)
+    started = [c for c in active if c["fsrs_use"]]
     use = sorted([c for c in started if c["due_use"] and c["due_use"] <= now_iso], key=lambda c: c["due_use"])[:MAX_USE]
     if 0 < len(started) and len(use) < MIN_USE:
         ids = {c["id"] for c in use}
@@ -229,7 +371,8 @@ def build_plan(date: str, include_new: bool = False) -> dict:
     # Koppelen: woorden van vandaag, aangevuld met andere eigen woorden
     pair_cards, seen_defs = [], set()
     rng = random.Random(_seed(date, "koppel"))
-    pool = [by_id[i["id"]] for i in recall_items] + rng.sample(list(rows), len(rows))
+    known = [c for c in rows if c["status"] != "wachtrij"]
+    pool = [by_id[i["id"]] for i in recall_items] + rng.sample(known, len(known))
     for c in pool:
         if c["definition"] not in seen_defs and c["id"] not in {p["id"] for p in pair_cards}:
             pair_cards.append(c)
@@ -247,7 +390,7 @@ def build_plan(date: str, include_new: bool = False) -> dict:
         "koppel": koppel,
         "omgekeerd": [u for u in use_items if u["round"] == "omgekeerd"],
         "invul": [u for u in use_items if u["round"] == "invul"],
-        "wordle": wordle_pick(rows, date, in_level, reviewed) if (recall_items or use_items) else None,
+        "wordle": wordle_pick(known or rows, date, in_level, reviewed) if (recall_items or use_items) else None,
     }
 
 
@@ -348,6 +491,8 @@ def answer(date: str, payload: dict) -> dict:
             return {"ok": True, "gained": 0, "duplicate": True, "rank": rank_info()}
         card = db.execute("SELECT * FROM cards WHERE id = ?", (cid,)).fetchone()
         _record_meaning(card, result, payload.get("answer", ""))
+        if (event := update_status(cid)):
+            out["path"] = {"event": event, "word": card["word"]}
         answers[key] = prev + [result]
         if not prev:
             stats["scored"] += 1
@@ -386,6 +531,8 @@ def answer(date: str, payload: dict) -> dict:
         else:
             result = "gebruik_goed"
         _record_use(card, result, typed, rnd)
+        if (event := update_status(cid)):
+            out["path"] = {"event": event, "word": card["word"]}
         answers[key] = result
         stats["scored"] += 1
         stats["clean"] += result == "gebruik_goed"
@@ -466,6 +613,7 @@ def finish(date: str) -> dict:
 
 def build_extra(seed: int) -> dict:
     rows, reviewed = _card_rows()
+    rows = [c for c in rows if c["status"] != "wachtrij"] or rows
     rng = random.Random(seed)
     sample = rng.sample(list(rows), min(len(rows), 8))
     koppel, seen = [], set()

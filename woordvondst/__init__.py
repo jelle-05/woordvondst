@@ -57,5 +57,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     with app.app_context():
         db.init_db()
         cli.ensure_demo_dictionary()
+        from .level import ensure_path_setup
+        ensure_path_setup()
 
     return app

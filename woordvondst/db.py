@@ -95,6 +95,11 @@ def init_db():
     for col in ("fsrs_use", "due_use"):
         if cols and col not in cols:
             db.execute(f"ALTER TABLE cards ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
+    for col, ddl in (("status", "TEXT NOT NULL DEFAULT 'wachtrij'"), ("priority", "INTEGER NOT NULL DEFAULT 0"),
+                     ("unit", "INTEGER"), ("introduced_on", "TEXT NOT NULL DEFAULT ''"),
+                     ("graduated_on", "TEXT NOT NULL DEFAULT ''")):
+        if cols and col not in cols:
+            db.execute(f"ALTER TABLE cards ADD COLUMN {col} {ddl}")
     cols = {r[1] for r in db.execute("PRAGMA table_info(reviews)")}
     if cols and "track" not in cols:
         db.execute("ALTER TABLE reviews ADD COLUMN track TEXT NOT NULL DEFAULT 'betekenis'")

@@ -1,0 +1,42 @@
+{# Woordpad: eenheden van 8 woorden met voortgang. Verwacht: path #}
+<section class="path-map" aria-label="Je woordpad">
+  {% if path.hidden_before %}
+    <p class="path-more"><a href="{{ url_for('main.path') }}">↑ {{ path.hidden_before }} eerdere {{ 'eenheid' if path.hidden_before == 1 else 'eenheden' }}</a></p>
+  {% endif %}
+  <ol class="units">
+    {% for u in path.units %}
+      <li class="unit pos-{{ u.n % 8 }} {{ 'is-done' if u.done }} {{ 'is-current' if u.current }}" style="--pct: {{ u.pct }}">
+        <details>
+          <summary>
+            {% if u.current %}<span class="unit-here">Hier ben je</span>{% endif %}
+            <span class="unit-node" aria-hidden="true">
+              <span class="unit-core">
+                {% if u.done %}<svg viewBox="0 0 24 24"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 11H5z"/></svg>{% else %}{{ u.n }}{% endif %}
+              </span>
+            </span>
+            <span class="unit-label"><b>Eenheid {{ u.n }}</b>
+              <span>{{ u.graduated }}/{{ u.size }} afgestudeerd{% if u.size < 8 and not u.done %} · vult aan{% endif %}</span></span>
+          </summary>
+          <ul class="unit-words">
+            {% for w in u.words %}
+              <li><a href="{{ url_for('main.card', card_id=w.id) }}">
+                <span class="uw-word">{{ w.word }}</span>
+                <span class="uw-bar"><span style="width: {{ w.pct }}%"></span></span>
+                <span class="mastery mastery-{{ w.state }}">{{ mastery_labels[w.state] }}</span>
+              </a></li>
+            {% endfor %}
+          </ul>
+        </details>
+      </li>
+    {% endfor %}
+    <li class="unit is-queue pos-{{ ((path.units[-1].n if path.units else 0) + 1) % 8 }}">
+      <a class="unit-summary" href="{{ url_for('main.words', status='wachtrij') }}">
+        <span class="unit-node" aria-hidden="true"><span class="unit-core">
+          <svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>
+        </span></span>
+        <span class="unit-label"><b>Wachtrij</b>
+          <span>{% if path.queue %}{{ path.queue }} {{ 'woord' if path.queue == 1 else 'woorden' }} · {{ path.per_day }} per dag{% else %}leeg · bewaar nieuwe woorden{% endif %}</span></span>
+      </a>
+    </li>
+  </ol>
+</section>

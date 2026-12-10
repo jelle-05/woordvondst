@@ -72,10 +72,12 @@ def test_full_flow(app, client):
     assert r.status_code == 302
     card_id = int(r.headers["Location"].rsplit("/", 1)[1])
 
-    # Nieuw: pas morgen, maar 'toch nu spelen' kan
-    assert "Toch nu spelen" in client.get("/vandaag").get_data(as_text=True)
-    html = client.get("/vandaag?ook_nieuw=1").get_data(as_text=True)
+    # Bewaard -> wachtrij; het eerste level van de dag laat het instromen als nieuw woord
+    with app.app_context():
+        assert get_db().execute("SELECT status FROM cards WHERE id=?", (card_id,)).fetchone()[0] == "wachtrij"
+    html = client.get("/vandaag").get_data(as_text=True)
     assert "plan-data" in html and '"ketterij"' in html and '"correct": true' in html  # demo-opties
+    assert "data-level-start" in html and "1</b> nieuw" in html
 
     # Bewaard als tweede betekenis -> waarschuwing
     assert "al bewaard" in client.get(f"/bewaar/{entry}").get_data(as_text=True)
@@ -197,6 +199,7 @@ def test_dictionary_split_migration(tmp_path):
         assert not db.execute("PRAGMA main.foreign_key_list(cards)").fetchall()
         card = db.execute("SELECT * FROM cards WHERE id = 1").fetchone()
         assert card["dict_entry_id"] == 7 and card["definition"] == "Afwijkende leer."
+        assert card["status"] == "actief" and card["unit"] == 1   # al geoefend -> meteen op het pad
         assert db.execute("SELECT COUNT(*) FROM reviews WHERE card_id = 1").fetchone()[0] == 1
         assert db.execute("SELECT lemma_norm FROM dict_forms WHERE form_norm='ketterijen'").fetchone()[0] == "ketterij"
         # Kaart verwijderen ruimt de geschiedenis nog steeds op (foreign key binnen main)

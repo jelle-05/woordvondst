@@ -21,6 +21,11 @@ CREATE TABLE IF NOT EXISTS cards (
     due               TEXT NOT NULL,              -- UTC ISO, gedenormaliseerd voor queries
     fsrs_use          TEXT NOT NULL DEFAULT '',   -- tweede spoor: woord zelf gebruiken (start na eerste succes)
     due_use           TEXT NOT NULL DEFAULT '',
+    status            TEXT NOT NULL DEFAULT 'wachtrij',  -- pad: 'wachtrij' -> 'actief' -> 'afgestudeerd'
+    priority          INTEGER NOT NULL DEFAULT 0, -- 1 = voorrang in de wachtrij
+    unit              INTEGER,                    -- eenheid op het pad (groepjes van 8, bij instroom)
+    introduced_on     TEXT NOT NULL DEFAULT '',   -- JJJJ-MM-DD waarop het woord het pad op kwam
+    graduated_on      TEXT NOT NULL DEFAULT '',
     created_at        TEXT NOT NULL,
     updated_at        TEXT NOT NULL
 );
@@ -41,6 +46,13 @@ CREATE TABLE IF NOT EXISTS reviews (
 );
 CREATE INDEX IF NOT EXISTS idx_reviews_card ON reviews(card_id);
 CREATE INDEX IF NOT EXISTS idx_cards_due_use ON cards(due_use);
+CREATE INDEX IF NOT EXISTS idx_cards_status ON cards(status);
+
+-- Instellingen (sleutel/waarde), bv. nieuw_per_dag
+CREATE TABLE IF NOT EXISTS settings (
+    key    TEXT PRIMARY KEY,
+    value  TEXT NOT NULL
+);
 
 -- Eén level per (lokale) dag: plan, voortgang, XP en sterren
 CREATE TABLE IF NOT EXISTS days (

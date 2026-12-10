@@ -33,6 +33,18 @@ Copy-Item .env.example .env
 | **Vandaag** | Eén kaart tegelijk. Eerst zelf ophalen (typen mag), dan **Toon betekenis** → **Wist ik / Opnieuw**. Of **Toon opties** (4 keuzes). |
 | **Mijn woorden** | Zoeken in woord, uitleg, boek en zin; kaart openen en bewerken. Bewerken raakt planning en geschiedenis niet. |
 
+### Woordpad: wachtrij → actief → afgestudeerd
+
+- **Wachtrij**: bewaarde woorden wachten tot ze instromen. Op een kaart kun je *voorrang* geven.
+- **Instroom**: het eerste level van de dag haalt er maximaal 4 uit (instelbaar op `/pad`), in willekeurige volgorde.
+  **Rem**: een level heeft maximaal 16 ophaalvragen; staan er al veel herhalingen klaar, dan komen er minder nieuwe bij.
+- **Herhalingen** gaan op volgorde van "het eerst vergeten" (laagste FSRS-retrievability); wat niet past schuift door.
+- **Afstuderen**: als de FSRS-stabiliteit van *beide* sporen (betekenis en zelf gebruiken) ≥ 21 dagen is. Daarna
+  komt een woord hooguit als korte **controle** terug (max. 2 per dag); vergeten → terug op het pad.
+- **Eenheden** van 8 woorden, gevuld in volgorde van instroom; een eenheid is klaar (kroon) als alle woorden
+  afgestudeerd zijn. Het pad staat op het startscherm van het level, na afloop en op `/pad`.
+- Bij de overstap (eenmalig, `ensure_path_setup`) werden woorden die al geoefend waren actief; de rest ging de wachtrij in.
+
 ### Als app installeren (PWA)
 
 Open https://woorden.jellebol.nl in Chrome op Android → menu → **App installeren** (iPhone: Safari → Deel →

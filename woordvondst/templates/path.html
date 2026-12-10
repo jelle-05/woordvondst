@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Je woordpad · Woordvondst{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('main.today') }}">← Vandaag</a>
+<h1 class="title">Je woordpad</h1>
+
+<div class="path-stats">
+  <div><b>{{ path.graduated }}</b><span>afgestudeerd</span></div>
+  <div><b>{{ path.active }}</b><span>op je pad</span></div>
+  <div><b>{{ path.queue }}</b><span>in de wachtrij</span></div>
+  <div><b>{{ path.done_units }}</b><span>{{ 'eenheid' if path.done_units == 1 else 'eenheden' }} klaar</span></div>
+</div>
+
+{% if path.units %}
+  {% include "_path.html" %}
+{% else %}
+  <p class="muted">Je pad begint zodra er woorden uit je wachtrij instromen: bij je volgende level.</p>
+{% endif %}
+
+<section class="path-explain">
+  <h2>Hoe het werkt</h2>
+  <ul>
+    <li>Bewaarde woorden gaan eerst in je <b>wachtrij</b>. Elke dag stromen er nieuwe in, in willekeurige volgorde.
+      Op een kaart in de wachtrij kun je <b>voorrang</b> geven.</li>
+    <li>Staan er al veel herhalingen klaar, dan komen er die dag minder nieuwe woorden bij. Zo blijft een level ±5 minuten.</li>
+    <li>Een woord <b>studeert af</b> als je naar verwachting over 3 weken nog weet wat het betekent én het zelf kunt
+      gebruiken. Daarna komt het alleen nog af en toe terug als korte controle. Vergeten? Dan gaat het terug op je pad.</li>
+    <li>Een <b>eenheid</b> is klaar als alle 8 woorden erin afgestudeerd zijn.</li>
+  </ul>
+  <form method="post" class="per-day">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label for="npd">Nieuwe woorden per dag</label>
+    <select id="npd" name="nieuw_per_dag" onchange="this.form.submit()">
+      {% for n in choices %}<option value="{{ n }}" {% if n == path.per_day %}selected{% endif %}>{{ n }}</option>{% endfor %}
+    </select>
+    <noscript><button class="btn btn-soft btn-sm">Opslaan</button></noscript>
+  </form>
+</section>
+{% endblock %}
