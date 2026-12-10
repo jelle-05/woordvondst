@@ -104,7 +104,7 @@
       const fresh = plan.ophalen.filter((i) => !answers[`ophalen:${i.id}`]);
       const retry = plan.ophalen.filter((i) => {
         const a = answers[`ophalen:${i.id}`];
-        return a && a.length === 1 && !["wist", "hint_goed"].includes(a[0]);
+        return a && a.length === 1 && !["wist", "hint_goed", "mc_goed"].includes(a[0]);
       });
       return [...fresh, ...retry];
     }
@@ -148,10 +148,53 @@
   }
 
   // ---------- ronde 1: ophalen
+  const OK = ["wist", "hint_goed", "mc_goed"];
+
+  // Kennismaken: de eerste dagen van een nieuw woord direct meerkeuze
+  function runMC(item, queue, retry) {
+    const list = h("ol", { class: "options" });
+    const kicker = retry ? "nog een keer"
+      : item.mc_left > 1 ? `kennismaken · nog ${item.mc_left} dagen meerkeuze` : "kennismaken · laatste dag meerkeuze";
+    const card = h("section", { class: "quiz-card" },
+      h("span", { class: "label label-new" }, kicker),
+      h("h1", { class: "headword headword-xl" }, item.word),
+      h("p", { class: "muted" }, posLabel(item.pos)),
+      h("p", { class: "quiz-ask" }, "Welke betekenis past?"),
+      list);
+    const submit = async (result) => {
+      const res = await api(root.dataset.apiAnswer, { round: "ophalen", id: item.id, result, answer: "" });
+      answers[`ophalen:${item.id}`] = [...(answers[`ophalen:${item.id}`] || []), result];
+      if (res.requeue || (extra && !OK.includes(result) && !retry)) queue.push(item);
+      runRecall(queue);
+    };
+    const settle = (chosen) => {
+      list.querySelectorAll(".option").forEach((x) => {
+        x.disabled = true;
+        if (x.dataset.correct === "1") x.classList.add("is-right");
+      });
+      const right = chosen && chosen.dataset.correct === "1";
+      if (chosen && !right) chosen.classList.add("is-wrong");
+      card.append(h("div", { class: "reveal after-options" },
+        h("p", { class: `feedback ${right ? "is-right" : "is-wrong"}` },
+          right ? "Goed! Over een paar dagen bedenk je de betekenis zelf." : "Dit woord komt straks nog een keer."),
+        quote(item.sentence, item.sentence_form, item.book)));
+      if (right) setActions(btn("Gegokt", "btn-ghost", () => submit("gegokt")), btn("Volgende", "btn-primary", () => submit("mc_goed")));
+      else setActions(btn("Volgende", "btn-primary btn-block", () => submit("mc_fout")));
+    };
+    shuffle(item.options).forEach((o) => {
+      const b = h("button", { type: "button", class: "option", "data-correct": o.correct ? "1" : "0", text: o.text });
+      b.addEventListener("click", () => settle(b));
+      list.append(h("li", {}, b));
+    });
+    show(card);
+    setActions(btn("Ik weet het niet", "btn-ghost btn-block", () => settle(null)));
+  }
+
   function runRecall(queue) {
     if (!queue.length) return next();
     const item = queue.shift();
     const retry = !!answers[`ophalen:${item.id}`];
+    if (item.mode === "mc" && item.options) return runMC(item, queue, retry);
     const answer = h("textarea", { rows: 2, placeholder: "Typ je uitleg, of bedenk hem in gedachten", class: "answer-box" });
     const card = h("section", { class: "quiz-card" },
       h("span", { class: `label ${item.new ? "label-new" : item.check ? "label-check" : ""}` },
@@ -165,7 +208,7 @@
     const submit = async (result) => {
       const res = await api(root.dataset.apiAnswer, { round: "ophalen", id: item.id, result, answer: answer.value });
       answers[`ophalen:${item.id}`] = [...(answers[`ophalen:${item.id}`] || []), result];
-      if (res.requeue || (extra && !["wist", "hint_goed"].includes(result) && !retry)) queue.push(item);
+      if (res.requeue || (extra && !OK.includes(result) && !retry)) queue.push(item);
       runRecall(queue);
     };
 

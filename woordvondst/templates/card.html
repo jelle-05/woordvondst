@@ -74,7 +74,7 @@
       <summary>Oefengeschiedenis</summary>
       <ul>
         {% for r in reviews %}
-          <li><span class="res res-{{ r.result }}">{{ {'wist':'Wist ik','opnieuw':'Opnieuw','hint_goed':'Goed na hint','hint_fout':'Fout na hint','gegokt':'Gegokt','gebruik_goed':'Zelf gebruikt','gebruik_hint':'Gebruikt met hint','gebruik_fout':'Niet gevonden'}.get(r.result, r.result) }}</span>
+          <li><span class="res res-{{ r.result }}">{{ {'wist':'Wist ik','opnieuw':'Opnieuw','hint_goed':'Goed na hint','hint_fout':'Fout na hint','gegokt':'Gegokt','mc_goed':'Meerkeuze goed','mc_fout':'Meerkeuze fout','gebruik_goed':'Zelf gebruikt','gebruik_hint':'Gebruikt met hint','gebruik_fout':'Niet gevonden'}.get(r.result, r.result) }}</span>
               <span class="muted small">{{ r.reviewed_at[:10] }}</span></li>
         {% endfor %}
       </ul>

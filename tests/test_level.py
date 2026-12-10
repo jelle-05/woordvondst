@@ -268,6 +268,37 @@ def test_graduate_check_and_fall_back(app, client):
     assert "Eenheid 1" in html and "Wachtrij" in html
 
 
+def test_home_is_level_start(app, client):
+    queue_cards(app, DEMO_WORDS)
+    html = client.get("/").get_data(as_text=True)
+    assert "data-level-start" in html and "Level van vandaag" in html and 'id="q"' in html
+    assert "met meerkeuze" in html
+
+
+def test_new_words_multiple_choice_then_open(app, client):
+    ids = queue_cards(app, DEMO_WORDS[:4])
+    client.get("/")
+    with app.app_context():
+        plan = json.loads(level.get_day(srs.local_date())["plan"])
+    items = {i["id"]: i for i in plan["ophalen"]}
+    assert all(i["mode"] == "mc" and i["mc_left"] == 3 for i in items.values() if i["options"])
+    r = post(client, "/api/level/answer", {"round": "ophalen", "id": ids[0], "result": "mc_goed"})
+    assert r["gained"] == 6 and not r.get("requeue")
+    with app.app_context():
+        db = get_db()
+        rev = db.execute("SELECT rating, mode FROM reviews WHERE card_id = ?", (ids[0],)).fetchone()
+        assert rev["rating"] == 2 and rev["mode"] == "meerkeuze"   # Hard: korter interval
+        assert db.execute("SELECT fsrs_use FROM cards WHERE id = ?", (ids[0],)).fetchone()[0]   # gebruiksspoor start
+        card = db.execute("SELECT * FROM cards WHERE id = ?", (ids[0],)).fetchone()
+        for d in ("2026-01-01", "2026-01-02"):   # nog twee oefendagen -> drie in totaal
+            db.execute("INSERT INTO reviews (card_id, reviewed_at, mode, result, rating, due_after) VALUES (?, ?, 'meerkeuze', 'mc_goed', 2, 'x')", (ids[0], d + "T10:00:00+00:00"))
+        days = level.practice_days()
+        assert level.recall_item(card, {ids[0]}, days=days[ids[0]])["mode"] == "open"
+        assert level.recall_item(card, set(), days=0, check=True)["mode"] == "open"
+    r = post(client, "/api/level/answer", {"round": "ophalen", "id": ids[1], "result": "mc_fout"})
+    assert r["requeue"] is True
+
+
 def test_path_page_and_setting(client):
     assert "Nieuwe woorden per dag" in client.get("/pad").get_data(as_text=True)
     r = client.post("/pad", data={"csrf": client.token, "nieuw_per_dag": "6"})

@@ -17,17 +17,17 @@
 <body class="{% block body_class %}{% endblock %}">
   {% if session.get('ingelogd') %}
   <header class="topbar">
-    <a class="brand" href="{{ url_for('main.lookup') }}"><span class="brand-dot"></span>Woordvondst</a>
+    <a class="brand" href="{{ url_for('main.today') }}"><span class="brand-dot"></span>Woordvondst</a>
     <nav class="tabs" aria-label="Hoofdmenu">
       {% set ep = request.endpoint or '' %}
-      <a href="{{ url_for('main.lookup') }}" class="tab {% if ep in ('main.lookup','main.save_entry','main.new_card') %}is-active{% endif %}">
+      <a href="{{ url_for('main.today') }}" class="tab {% if ep in ('main.today','main.path') %}is-active{% endif %}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-5.5H9v5.5H5.5A1.5 1.5 0 0 1 4 19z"/></svg>
+        <span>Start</span>
+        {% if due_count %}<b class="badge" aria-label="{{ due_count }} te oefenen">{{ due_count }}</b>{% endif %}
+      </a>
+      <a href="{{ url_for('main.lookup') }}" class="tab {% if ep in ('main.lookup','main.save_entry','main.new_card','main.share') %}is-active{% endif %}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
         <span>Opzoeken</span>
-      </a>
-      <a href="{{ url_for('main.today') }}" class="tab {% if ep == 'main.today' %}is-active{% endif %}">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>
-        <span>Vandaag</span>
-        {% if due_count %}<b class="badge" aria-label="{{ due_count }} te oefenen">{{ due_count }}</b>{% endif %}
       </a>
       <a href="{{ url_for('main.words') }}" class="tab {% if ep in ('main.words','main.card') %}is-active{% endif %}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h10a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/></svg>

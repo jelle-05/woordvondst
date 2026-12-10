@@ -12,6 +12,7 @@
   {% set use = (plan.omgekeerd | length) + (plan.invul | length) %}
   <section class="level-start" data-level-start hidden>
     <div class="start-card">
+      <p class="start-greeting">{{ greeting }}</p>
       <p class="round-kicker">Level van vandaag</p>
       <ul class="start-mix">
         {% if new_today %}<li class="mix-new"><b>{{ new_today }}</b> nieuw</li>{% endif %}
@@ -20,8 +21,12 @@
         {% if checks %}<li class="mix-check"><b>{{ checks }}</b> {{ 'controle' if checks == 1 else 'controles' }}</li>{% endif %}
         {% if plan.wordle %}<li>woord van de dag</li>{% endif %}
       </ul>
+      {% set mc = p | selectattr('mode', 'equalto', 'mc') | list | length %}
+      {% if mc %}<p class="start-note">{{ mc }} {{ 'woord' if mc == 1 else 'woorden' }} met meerkeuze: nieuwe woorden leer je
+        de eerste 3 dagen kennen door te kiezen, daarna bedenk je de betekenis zelf.</p>{% endif %}
       <p class="muted small">± 5 minuten · <a href="{{ url_for('main.path') }}">je hele pad</a></p>
     </div>
+    {% include "_quicksearch.html" %}
     {% if path.units %}{% include "_path.html" %}{% endif %}
   </section>
 {% endif %}

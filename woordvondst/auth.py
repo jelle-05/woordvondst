@@ -58,7 +58,7 @@ def login():
             session.permanent = True
             session["ingelogd"] = True
             nxt = request.args.get("next", "")
-            return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("main.lookup"))
+            return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("main.today"))
         else:
             _fails[ip].append(time.time())
             error = "Dat wachtwoord klopt niet."

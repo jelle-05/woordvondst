@@ -58,7 +58,9 @@ def nav_counts():
                 n = 1   # er is altijd een dagelijks level zodra je iets geoefend hebt
     except Exception:
         n = 0
-    return {"due_count": n, "pos_labels": POS_LABELS,
+    hour = srs.now_utc().astimezone(srs.TZ).hour
+    greeting = "Goedemorgen" if 6 <= hour < 12 else "Goedemiddag" if 12 <= hour < 18 else "Goedenavond" if hour >= 18 else "Goedenacht"
+    return {"due_count": n, "pos_labels": POS_LABELS, "greeting": greeting,
             "mastery_labels": {**dict(srs.MASTERY), "afgestudeerd": "Afgestudeerd", "wachtrij": "Wachtrij"}}
 
 
@@ -74,12 +76,6 @@ def find_lemmas(q: str) -> list[str]:
         (qn, qn),
     ).fetchall()
     return [r["lemma_norm"] for r in rows]
-
-
-@bp.route("/")
-@login_required
-def index():
-    return redirect(url_for("main.lookup"))
 
 
 @bp.route("/zoek")
@@ -345,6 +341,7 @@ def delete_card(card_id):
 # ---------------------------------------------------------------- Vandaag (dagelijks level)
 
 @bp.route("/vandaag")
+@bp.route("/")            # de startpagina is het level van vandaag (url_for geeft "/")
 @login_required
 def today():
     date = srs.local_date()

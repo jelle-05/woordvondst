@@ -26,7 +26,7 @@ MAX_CHECK = 2         # afgestudeerde woorden die per dag als korte controle ter
 NEW_PER_DAY = 4       # standaard; instelbaar op het pad
 UNIT_SIZE = 8
 
-XP = {"wist": 10, "hint_goed": 5, "opnieuw": 1, "hint_fout": 1, "gegokt": 1,
+XP = {"wist": 10, "hint_goed": 5, "opnieuw": 1, "hint_fout": 1, "gegokt": 1, "mc_goed": 6, "mc_fout": 1,
       "gebruik_goed": 15, "gebruik_hint": 8, "gebruik_fout": 1, "koppel_paar": 5, "afronden": 20}
 
 RANKS = [(0, "Lezer"), (150, "Speurder"), (400, "Woordvinder"), (900, "Woordkenner"),
@@ -282,12 +282,26 @@ def _seed(date: str, salt: str = "") -> int:
     return int(hashlib.sha256((date + salt).encode()).hexdigest()[:12], 16)
 
 
-def recall_item(card, reviewed: set, extra: bool = False, check: bool = False) -> dict:
+def practice_days() -> dict[int, int]:
+    """Per kaart: op hoeveel verschillende dagen de betekenis geoefend is."""
+    return {r[0]: r[1] for r in get_db().execute(
+        """SELECT card_id, COUNT(DISTINCT substr(reviewed_at, 1, 10)) FROM reviews
+           WHERE track = 'betekenis' GROUP BY card_id""")}
+
+
+def question_mode(card, days: int, check: bool = False) -> str:
+    """'mc' = kennismaken met meerkeuze (de eerste MC_DAYS oefendagen), anders 'open'."""
+    return "mc" if not check and days < srs.MC_DAYS else "open"
+
+
+def recall_item(card, reviewed: set, extra: bool = False, check: bool = False, days: int = 0) -> dict:
     opts = options_for(card, seed=card["id"] * 31 + len(card["fsrs"]))
+    mode = question_mode(card, days, check) if opts else "open"
     return {
         "id": card["id"], "word": card["word"], "pos": card["pos"], "definition": card["definition"],
         "labels": jload(card["labels"]), "sentence": card["sentence"], "sentence_form": card["sentence_form"],
         "book": card["book"], "options": opts, "new": card["id"] not in reviewed, "extra": extra, "check": check,
+        "mode": mode, "mc_left": max(0, srs.MC_DAYS - days) if mode == "mc" else 0,
     }
 
 
@@ -350,7 +364,8 @@ def build_plan(date: str, include_new: bool = False) -> dict:
     if 0 < len(recall) < MIN_RECALL or (not recall and any(c["id"] in reviewed for c in active)):
         extra = sorted([c for c in active if c["id"] not in due_ids and c["id"] in reviewed], key=risk)
         recall += extra[:MIN_RECALL - len(recall)]
-    recall_items = [recall_item(c, reviewed, extra=c["id"] not in due_ids) for c in recall]
+    days = practice_days()
+    recall_items = [recall_item(c, reviewed, extra=c["id"] not in due_ids, days=days.get(c["id"], 0)) for c in recall]
     # Afgestudeerd: af en toe een korte controle
     checks = sorted([c for c in rows if c["status"] == "afgestudeerd" and c["due"] <= now_iso], key=risk)
     recall_items += [recall_item(c, reviewed, check=True) for c in checks[:MAX_CHECK]]
@@ -496,7 +511,7 @@ def answer(date: str, payload: dict) -> dict:
         answers[key] = prev + [result]
         if not prev:
             stats["scored"] += 1
-            stats["clean"] += result == "wist"
+            stats["clean"] += result in ("wist", "mc_goed")   # in de meerkeuzefase is goed kiezen het hoogste
             gained = XP[result]
         else:
             gained = 3 if srs.is_success(result) else 0   # tweede poging: kleine beloning
@@ -614,6 +629,7 @@ def finish(date: str) -> dict:
 def build_extra(seed: int) -> dict:
     rows, reviewed = _card_rows()
     rows = [c for c in rows if c["status"] != "wachtrij"] or rows
+    days = practice_days()
     rng = random.Random(seed)
     sample = rng.sample(list(rows), min(len(rows), 8))
     koppel, seen = [], set()
@@ -626,7 +642,7 @@ def build_extra(seed: int) -> dict:
     typed = [use_item(c) for c in sample[:4]]
     return {
         "date": "extra", "extra": True,
-        "ophalen": [recall_item(c, reviewed) for c in sample[4:8]],
+        "ophalen": [recall_item(c, reviewed, days=days.get(c["id"], 0)) for c in sample[4:8]],
         "koppel": koppel if len(koppel) >= 3 else [],
         "omgekeerd": [u for u in typed if u["round"] == "omgekeerd"],
         "invul": [u for u in typed if u["round"] == "invul"],

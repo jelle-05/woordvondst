@@ -28,7 +28,11 @@ RESULTS = {
     "hint_goed": ("hint", Rating.Hard),
     "hint_fout": ("hint", Rating.Again),
     "gegokt": ("hint", Rating.Again),
+    # Kennismaken: de eerste oefendagen van een nieuw woord direct meerkeuze (herkennen), daarna open vragen
+    "mc_goed": ("meerkeuze", Rating.Hard),
+    "mc_fout": ("meerkeuze", Rating.Again),
 }
+MC_DAYS = 3   # aantal oefendagen met meerkeuze voordat een woord open vragen krijgt
 
 # Tweede spoor: actief gebruik (betekenis -> woord typen, invulzin). Eigen FSRS-kaart per woord.
 USE_RESULTS = {
@@ -84,7 +88,7 @@ def review_use(fsrs_json: str, result: str, when: datetime | None = None):
 
 
 def is_success(result: str) -> bool:
-    return result in ("wist", "hint_goed", "gebruik_goed", "gebruik_hint")
+    return result in ("wist", "hint_goed", "mc_goed", "gebruik_goed", "gebruik_hint")
 
 
 def retrievability(fsrs_json: str, now: datetime | None = None) -> float:

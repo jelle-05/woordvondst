@@ -17,5 +17,6 @@
     <a class="btn btn-soft" href="{{ url_for('main.today', extra=1) }}">Extra oefenen</a>
   {% endif %}
 </div>
+{% include "_quicksearch.html" %}
 {% if path.units %}{% include "_path.html" %}{% endif %}
 {% endblock %}

@@ -578,6 +578,10 @@ body.is-wordle .quiz-actions { padding: 10px 8px; background: linear-gradient(to
 .start-mix .mix-new { background: var(--accent-soft); color: var(--accent); }
 .start-mix .mix-check { background: #FBEFC9; color: #8a6a0c; }
 .level.is-waiting .path, .level.is-waiting .stage { display: none; }
+.start-greeting { font-family: var(--serif); font-size: 1.5rem; font-weight: 600; margin: 0 0 2px; }
+.start-note { font-size: .82rem; color: var(--blue); background: var(--blue-soft); border-radius: var(--radius-sm); padding: 8px 12px; margin: 8px 0; }
+.quicksearch { margin: 14px 0 6px; position: relative; }
+.quicksearch-label { display: block; font-size: .85rem; color: var(--muted); margin: 0 0 6px 4px; }
 
 .section-title { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.05rem; margin: 18px 0 4px; }
 .section-title a { font-weight: 400; }

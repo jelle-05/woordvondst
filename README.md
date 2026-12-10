@@ -30,7 +30,8 @@ Copy-Item .env.example .env
 |---|---|
 | **Opzoeken** | Zoeken op lemma of verbogen vorm (`ketterijen` → `ketterij`), suggesties tijdens typen, kies de betekenis die past. Niet gevonden → zelf een kaart maken. |
 | **Bewaren** | Brondefinitie staat vooringevuld als *Mijn uitleg* (aanpasbaar); de originele brontekst blijft apart bewaard. Boek (onthoudt het vorige), boekzin, en tik het woord in de zin aan zoals het daar staat. Al bewaard → bestaande kaart openen of bewust een tweede betekenis bewaren. |
-| **Vandaag** | Eén kaart tegelijk. Eerst zelf ophalen (typen mag), dan **Toon betekenis** → **Wist ik / Opnieuw**. Of **Toon opties** (4 keuzes). |
+| **Start** (`/`) | De startpagina: begroeting, de mix van het level van vandaag, **Start level**, snel een woord opzoeken en je pad. |
+| **Level** | Ophalen, koppelen, omgekeerd, invulzin, woord van de dag. Nieuwe woorden de eerste 3 oefendagen als **meerkeuze** (kennismaken; goed = Hard), daarna open vraag: zelf ophalen, **Toon betekenis** → **Wist ik / Opnieuw**, of **Toon opties** als hint. |
 | **Mijn woorden** | Zoeken in woord, uitleg, boek en zin; kaart openen en bewerken. Bewerken raakt planning en geschiedenis niet. |
 
 ### Woordpad: wachtrij → actief → afgestudeerd
