@@ -165,16 +165,29 @@ def use_item(card, kind: str | None = None) -> dict:
             "length": len(card["word"]), "first": card["word"][0], "answer": card["word"]}
 
 
-def wordle_pick(rows, date: str) -> dict | None:
+WORDLE_LEN = (4, 10)
+
+
+def wordle_pick(rows, date: str, in_level: set[int] = frozenset(), reviewed: set[int] = frozenset()) -> dict | None:
+    """Kies het woord van de dag: liefst een woord dat níet al in het level van vandaag zit (anders
+    raad je wat je net zag), dat de laatste 14 dagen niet aan de beurt was en dat je al eens geoefend hebt."""
     recent = set()
     for r in get_db().execute("SELECT plan FROM days WHERE date < ? ORDER BY date DESC LIMIT 14", (date,)):
         w = jload(r["plan"], {}).get("wordle")
         if w:
             recent.add(w["id"])
-    pool = [c for c in rows if re.fullmatch(r"[a-z]{4,9}", norm(c["word"]))]
+    lo, hi = WORDLE_LEN
+    pool = [c for c in rows if re.fullmatch(rf"[a-z]{{{lo},{hi}}}", norm(c["word"]))]
     if not pool:
         return None
-    fresh = [c for c in pool if c["id"] not in recent] or pool
+    # Voorkeuren in volgorde van belang; laat de minst belangrijke eerst los.
+    tiers = [
+        lambda c: c["id"] not in in_level and c["id"] not in recent and c["id"] in reviewed,
+        lambda c: c["id"] not in in_level and c["id"] not in recent,
+        lambda c: c["id"] not in in_level,
+        lambda c: c["id"] not in recent,
+    ]
+    fresh = next((sel for t in tiers if (sel := [c for c in pool if t(c)])), pool)
     c = random.Random(_seed(date, "wordle")).choice(fresh)
     return {"id": c["id"], "length": len(norm(c["word"])), "definition": c["definition"], "pos": c["pos"],
             "answer": norm(c["word"]), "word": c["word"]}
@@ -226,13 +239,15 @@ def build_plan(date: str, include_new: bool = False) -> dict:
     koppel = [{"id": c["id"], "word": c["word"], "definition": c["definition"]} for c in pair_cards] \
         if len(pair_cards) >= 3 else []
 
+    koppel = koppel if recall_items else []
+    in_level = {i["id"] for i in recall_items + use_items + koppel}
     return {
         "date": date,
         "ophalen": recall_items,
-        "koppel": koppel if recall_items else [],
+        "koppel": koppel,
         "omgekeerd": [u for u in use_items if u["round"] == "omgekeerd"],
         "invul": [u for u in use_items if u["round"] == "invul"],
-        "wordle": wordle_pick(rows, date) if (recall_items or use_items) else None,
+        "wordle": wordle_pick(rows, date, in_level, reviewed) if (recall_items or use_items) else None,
     }
 
 
@@ -386,6 +401,8 @@ def answer(date: str, payload: dict) -> dict:
 
 def wordle_guess(date: str, guess: str) -> dict:
     row = get_day(date)
+    if not row:
+        raise ValueError("Geen level voor vandaag.")
     plan, state = jload(row["plan"], {}), jload(row["state"], {})
     w = plan.get("wordle")
     if not w:
@@ -395,7 +412,7 @@ def wordle_guess(date: str, guess: str) -> dict:
         return {"ok": False, "error": "Al klaar.", **ws, "word": w["word"]}
     g = norm(guess)
     target = w["answer"]
-    if len(g) != len(target) or not g.isalpha():
+    if len(g) != len(target) or not re.fullmatch(r"[a-z]+", g):
         return {"ok": False, "error": f"Typ een woord van {len(target)} letters."}
     known = g == target or get_db().execute(
         "SELECT 1 FROM dict_forms WHERE form_norm = ? LIMIT 1", (g,)).fetchone() or get_db().execute(

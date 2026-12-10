@@ -287,10 +287,13 @@
   }
 
   // ---------- ronde 5: woord van de dag
+  // Eigen toetsenbord (geen telefoontoetsenbord dat het raster afdekt); een fysiek toetsenbord werkt ook.
+  const KEY_ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
   function runWordle() {
     const w = plan.wordle;
     const ws = state.wordle || { guesses: [], solved: false, done: false };
     const L = w.length;
+    let current = "", busy = false;
     const grid = h("div", { class: "wordle", style: `--len: ${L}` });
     const rows = [];
     for (let r = 0; r < 6; r++) {
@@ -298,62 +301,101 @@
       for (let c = 0; c < L; c++) row.append(h("span", { class: "w-tile" }));
       rows.push(row); grid.append(row);
     }
-    const msg = h("p", { class: "wordle-msg" });
+    const msg = h("p", { class: "wordle-msg", "aria-live": "polite" });
     const defHint = h("p", { class: "definition definition-prompt wordle-def", hidden: true }, w.definition);
-    const input = h("input", { class: "type-input wordle-input", maxlength: L + 2, autocomplete: "off", autocapitalize: "off", spellcheck: "false", enterkeyhint: "go", placeholder: `${L} letters` });
-    const keys = h("div", { class: "w-keys" });
-    const keyState = {};
-    "abcdefghijklmnopqrstuvwxyz".split("").forEach((k) => keys.append(h("span", { class: "w-key", "data-k": k, text: k })));
-    show(h("section", { class: "quiz-card" },
-      h("p", { class: "quiz-ask" }, `Een woord uit je eigen lijst · ${posLabel(w.pos)}`), grid, defHint, msg, input, keys));
+    show(h("section", { class: "quiz-card wordle-card" },
+      h("p", { class: "quiz-ask" }, `${L} letters · ${posLabel(w.pos)} · uit je eigen lijst`), defHint, grid, msg));
 
-    const paint = (r, word, pattern) => {
+    const keyEls = {}, keyState = {};
+    const keyBtn = (k, label, cls = "") => {
+      const b = h("button", { type: "button", class: `w-key ${cls}`, "data-k": k, "aria-label": label }, label);
+      if (k.length === 1) keyEls[k] = b;
+      return b;
+    };
+    const keyboard = h("div", { class: "w-keys" }, ...KEY_ROWS.map((row, i) => h("div", { class: "w-keyrow" },
+      i === 2 ? keyBtn("enter", "Raad", "w-key-wide w-key-enter") : null,
+      ...[...row].map((k) => keyBtn(k, k)),
+      i === 2 ? keyBtn("back", "⌫", "w-key-wide") : null)));
+    keyboard.querySelector('[data-k="back"]').setAttribute("aria-label", "Wissen");
+    document.body.classList.add("is-wordle");
+
+    const paint = (r, word, pattern, animate = true) => {
       [...word].forEach((ch, i) => {
         const t = rows[r].children[i];
         t.textContent = ch;
-        t.className = `w-tile s${pattern[i]}`;
-        t.style.setProperty("--d", `${i * 70}ms`);
+        t.className = `w-tile s${pattern[i]}${animate ? " flip" : ""}`;
+        t.style.setProperty("--d", `${i * 90}ms`);
         keyState[ch] = Math.max(keyState[ch] ?? -1, pattern[i]);
       });
-      keys.querySelectorAll(".w-key").forEach((k) => { if (k.dataset.k in keyState) k.className = `w-key s${keyState[k.dataset.k]}`; });
+      for (const [k, s] of Object.entries(keyState)) if (keyEls[k]) keyEls[k].className = `w-key s${s}`;
     };
-    ws.guesses.forEach((g, i) => paint(i, g.word, g.pattern));
-    if (ws.guesses.length >= 2) defHint.hidden = false;
-
-    const typing = () => {
+    const drawCurrent = () => {
       const r = ws.guesses.length;
       if (r >= 6) return;
-      const v = norm(input.value).replace(/[^a-z]/g, "").slice(0, L);
-      [...rows[r].children].forEach((t, i) => { t.textContent = v[i] || ""; t.className = "w-tile" + (v[i] ? " typed" : ""); });
+      [...rows[r].children].forEach((t, i) => { t.textContent = current[i] || ""; t.className = "w-tile" + (current[i] ? " typed" : ""); });
+      rows.forEach((row, i) => row.classList.toggle("is-active", i === r));
+      keepVisible();
     };
+    // Kleine schermen: houd de rij waarin je typt boven het toetsenbord.
+    const keepVisible = () => {
+      const r = Math.min(ws.guesses.length, 5);
+      const kbTop = actions.getBoundingClientRect().top;
+      const rowBox = rows[r].getBoundingClientRect();
+      if (kbTop > 0 && rowBox.bottom > kbTop - 8) window.scrollBy(0, rowBox.bottom - kbTop + 24);
+    };
+    const say = (text, cls = "") => { msg.textContent = text; msg.className = `wordle-msg ${cls}`; };
+    const shakeRow = () => {
+      const row = rows[ws.guesses.length];
+      row.classList.remove("shake"); void row.offsetWidth; row.classList.add("shake");
+      if (navigator.vibrate) navigator.vibrate(60);
+    };
+
+    const ac = new AbortController();
     const end = (res) => {
-      input.remove();
-      msg.textContent = res.solved ? `Geraden! Het woord was „${res.word}”.` : `Het woord was „${res.word}”.`;
-      msg.className = `wordle-msg ${res.solved ? "is-right" : "is-wrong"}`;
+      ac.abort();
+      document.body.classList.remove("is-wordle");
+      rows.forEach((row) => row.classList.remove("is-active"));
+      say(res.solved ? `Geraden! Het woord was „${res.word}”.` : `Het woord was „${res.word}”.`, res.solved ? "is-right" : "is-wrong");
       defHint.hidden = false;
       setActions(btn(extra ? "Klaar" : "Level afronden", "btn-primary btn-block", next));
     };
     const guess = async () => {
-      const g = norm(input.value).replace(/[^a-z]/g, "");
-      if (g.length !== L) { msg.textContent = `Typ een woord van ${L} letters.`; msg.className = "wordle-msg"; return; }
-      const res = await api(root.dataset.apiWordle, { guess: g });
-      if (!res.ok) {
-        msg.textContent = res.error || "Probeer het nog eens.";
-        msg.className = "wordle-msg";
-        rows[ws.guesses.length].classList.add("shake");
-        setTimeout(() => rows[ws.guesses.length].classList.remove("shake"), 450);
-        return;
-      }
-      ws.guesses.push({ word: g, pattern: res.pattern });
-      paint(ws.guesses.length - 1, g, res.pattern);
-      input.value = ""; msg.textContent = "";
+      if (busy) return;
+      if (current.length !== L) { say(`Nog ${L - current.length} ${L - current.length === 1 ? "letter" : "letters"}.`); shakeRow(); return; }
+      busy = true;
+      const res = await api(root.dataset.apiWordle, { guess: current })
+        .catch(() => ({ ok: false, error: "Geen verbinding. Probeer het nog eens." }))
+        .finally(() => (busy = false));
+      if (!res.ok) { say(res.error || "Probeer het nog eens."); shakeRow(); return; }
+      ws.guesses.push({ word: current, pattern: res.pattern });
+      paint(ws.guesses.length - 1, current, res.pattern);
+      current = ""; say("");
       if (res.show_definition) defHint.hidden = false;
-      if (res.done) { ws.done = true; ws.solved = res.solved; state.wordle = ws; end(res); }
+      if (res.done) { ws.done = true; ws.solved = res.solved; state.wordle = ws; setTimeout(() => end(res), 90 * L + 300); }
+      else drawCurrent();
     };
-    input.addEventListener("input", typing);
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); guess(); } });
-    setActions(btn("Raad", "btn-primary btn-block", guess));
-    setTimeout(() => input.focus({ preventScroll: true }), 250);
+    const press = (k) => {
+      if (busy || ws.done) return;
+      if (k === "enter") return guess();
+      if (k === "back") current = current.slice(0, -1);
+      else if (/^[a-z]$/.test(k) && current.length < L) current += k;
+      if (msg.textContent && !msg.classList.contains("is-right")) say("");
+      drawCurrent();
+    };
+
+    keyboard.addEventListener("click", (e) => { const b = e.target.closest(".w-key"); if (b) { b.blur(); press(b.dataset.k); } }, { signal: ac.signal });
+    document.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "Enter") { e.preventDefault(); press("enter"); }
+      else if (e.key === "Backspace") { e.preventDefault(); press("back"); }
+      else { const k = norm(e.key); if (/^[a-z]$/.test(k)) press(k); }
+    }, { signal: ac.signal });
+
+    ws.guesses.forEach((g, i) => paint(i, g.word, g.pattern, false));
+    if (ws.guesses.length >= 2) defHint.hidden = false;
+    actions.replaceChildren(keyboard);
+    drawCurrent();
+    setTimeout(keepVisible, 600);   // na het terugscrollen van show()
   }
 
   // ---------- afronden

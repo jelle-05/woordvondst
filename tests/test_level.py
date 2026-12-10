@@ -155,6 +155,33 @@ def test_extra_mode_changes_nothing(app, client):
         assert level.total_xp() == 0
 
 
+def test_wordle_not_from_todays_level(app, client):
+    due = make_due_cards(app, ("lankmoedig", "weemoed", "dwepen", "schroom", "omineus"))
+    with app.app_context():
+        db = get_db()
+        later = []
+        for w in ("wrevel", "vermetel", "bedeesd"):   # bewaard en geoefend, maar vandaag niet aan de beurt
+            e = db.execute("SELECT * FROM dict_entries WHERE lemma = ?", (w,)).fetchone()
+            cid = create_card(word=w, pos=e["pos"], definition=e["definition"], dict_entry_id=e["id"])
+            db.execute("""INSERT INTO reviews (card_id, reviewed_at, mode, result, rating, due_after)
+                          VALUES (?, 'x', 'open', 'wist', 3, 'x')""", (cid,))
+            later.append(cid)
+        db.commit()
+    client.get("/vandaag")
+    with app.app_context():
+        plan = json.loads(level.get_day(srs.local_date())["plan"])
+    in_level = {i["id"] for k in ("ophalen", "koppel", "omgekeerd", "invul") for i in plan[k]}
+    assert set(due) <= in_level
+    assert plan["wordle"]["id"] in set(later) - in_level
+
+    # Ongeldige pogingen kosten geen beurt
+    target = plan["wordle"]["answer"]
+    assert not post(client, "/api/level/wordle", {"guess": "q" * len(target)})["ok"]
+    assert not post(client, "/api/level/wordle", {"guess": target[:-1]})["ok"]
+    with app.app_context():
+        assert "wordle" not in json.loads(level.get_day(srs.local_date())["state"])
+
+
 def test_ranks():
     assert level.rank_info(0)["name"] == "Lezer"
     r = level.rank_info(500)
