@@ -280,6 +280,20 @@ details[open] > summary::before { transform: rotate(90deg); }
 .quote { margin: 16px 0; padding: 4px 0 4px 14px; border-left: 3px solid var(--accent-soft); }
 .quote p { margin: 0; font-family: var(--serif); font-size: 1.02rem; font-style: italic; }
 .quote cite { display: block; margin-top: 4px; font-style: normal; color: var(--muted); font-size: .82rem; }
+
+/* Gedeelde tekst (Delen vanuit een e-reader) */
+.shared-quote { background: var(--surface); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; padding: 10px 14px; border-left-color: var(--sun); }
+.shared-quote mark { background: var(--sun); border-radius: 4px; padding: 0 2px; }
+.share-words { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 10px; }
+.share-word {
+  padding: 8px 14px; border-radius: 999px; background: var(--surface); border: 1.5px solid var(--line);
+  color: var(--text); text-decoration: none; font-family: var(--serif); font-size: 1.05rem;
+}
+.share-word:hover { border-color: var(--accent); }
+.share-word.is-saved { background: var(--accent-soft); border-color: var(--accent-soft); color: var(--accent); }
+.share-word.is-unknown { color: var(--muted); background: var(--surface-2); }
+.share-word.demo { padding: 1px 8px; font-size: .8rem; font-family: var(--sans); }
+.share-legend { margin-top: 14px; }
 mark { background: var(--accent-soft); color: inherit; padding: 0 2px; border-radius: 3px; font-style: normal; }
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
 .facts dt { font-size: .75rem; color: var(--muted); }

@@ -5,6 +5,11 @@
   const norm = (s) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
   const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+  // Installeerbare app: service worker (snelle start, offline-melding)
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+
   // Tekstvakken groeien mee
   const grow = (t) => { t.style.height = "auto"; t.style.height = t.scrollHeight + 3 + "px"; };
   $$("textarea[data-autogrow]").forEach((t) => { grow(t); t.addEventListener("input", () => grow(t)); });
@@ -30,7 +35,8 @@
     const close = () => { list.hidden = true; active = -1; };
     const render = (items) => {
       if (!items.length || (items.length === 1 && norm(items[0]) === norm(q.value))) return close();
-      list.innerHTML = items.map((w) => `<li><a href="?q=${encodeURIComponent(w)}">${esc(w)}</a></li>`).join("");
+      const zin = q.form && q.form.elements.zin ? `&zin=${encodeURIComponent(q.form.elements.zin.value)}` : "";
+      list.innerHTML = items.map((w) => `<li><a href="?q=${encodeURIComponent(w)}${zin}">${esc(w)}</a></li>`).join("");
       list.hidden = false;
     };
     q.addEventListener("input", () => {

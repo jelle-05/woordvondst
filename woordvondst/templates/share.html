@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Gedeelde tekst · Woordvondst{% endblock %}
+{% block content %}
+<h1 class="title">Welk woord wil je bewaren?</h1>
+<p class="muted small">Tik het woord aan. De zin gaat mee naar je kaart.</p>
+
+<blockquote class="quote shared-quote"><p>{{ passage }}</p></blockquote>
+
+<div class="share-words">
+  {% for w in words %}
+    <a class="share-word {% if w.saved %}is-saved{% elif not w.known %}is-unknown{% endif %}"
+       href="{{ url_for('main.lookup', q=w.word, zin=w.zin) }}">
+      {{ w.word }}{% if w.saved %}<span class="visually-hidden"> (al bewaard)</span>{% endif %}
+    </a>
+  {% endfor %}
+</div>
+<p class="muted small share-legend">
+  <span class="share-word is-saved demo">groen</span> heb je al bewaard ·
+  <span class="share-word is-unknown demo">grijs</span> staat niet in het woordenboek
+</p>
+{% endblock %}

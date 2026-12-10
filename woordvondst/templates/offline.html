@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Offline · Woordvondst{% endblock %}
+{% block body_class %}is-login{% endblock %}
+{% block content %}
+<div class="empty">
+  <div class="done-mark" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M3 9a14 14 0 0 1 18 0M6.5 12.5a9 9 0 0 1 11 0M10 16a4 4 0 0 1 4 0M12 19.5h.01M4 4l16 16"/></svg>
+  </div>
+  <p class="empty-title">Geen internetverbinding</p>
+  <p class="muted">Je woorden en je level staan op de server. Zodra je weer verbinding hebt, kun je verder.</p>
+  <button class="btn btn-primary" type="button" onclick="location.reload()">Opnieuw proberen</button>
+</div>
+{% endblock %}

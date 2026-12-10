@@ -16,8 +16,9 @@ Copy-Item .env.example .env
 .\.venv\Scripts\flask --app woordvondst run --host 0.0.0.0                 # http://localhost:5000
 ```
 
-- De database komt in `instance/woordvondst.sqlite`. De demoset (`data/demo_dictionary.json`) wordt bij de eerste start
-  automatisch geïmporteerd.
+- Je eigen gegevens komen in `instance/woordvondst.sqlite`, het woordenboek in een apart bestand
+  `instance/woordenboek.sqlite` (gekoppeld met `ATTACH`). De demoset (`data/demo_dictionary.json`) wordt bij de eerste
+  start automatisch geïmporteerd. Een oude database met het woordenboek erin wordt bij het opstarten vanzelf gesplitst.
 - Op je telefoon (zelfde wifi): `http://<ip-van-je-pc>:5000`.
 - Nieuwe kaarten verschijnen de dag na het bewaren in **Vandaag**. Direct proberen: op het lege Vandaag-scherm
   **Toch nu oefenen**, of `flask --app woordvondst demo-cards` zet vijf demowoorden klaar die nu al aan de beurt zijn.
@@ -31,6 +32,17 @@ Copy-Item .env.example .env
 | **Bewaren** | Brondefinitie staat vooringevuld als *Mijn uitleg* (aanpasbaar); de originele brontekst blijft apart bewaard. Boek (onthoudt het vorige), boekzin, en tik het woord in de zin aan zoals het daar staat. Al bewaard → bestaande kaart openen of bewust een tweede betekenis bewaren. |
 | **Vandaag** | Eén kaart tegelijk. Eerst zelf ophalen (typen mag), dan **Toon betekenis** → **Wist ik / Opnieuw**. Of **Toon opties** (4 keuzes). |
 | **Mijn woorden** | Zoeken in woord, uitleg, boek en zin; kaart openen en bewerken. Bewerken raakt planning en geschiedenis niet. |
+
+### Als app installeren (PWA)
+
+Open https://woorden.jellebol.nl in Chrome op Android → menu → **App installeren** (iPhone: Safari → Deel →
+**Zet op beginscherm**). De app opent schermvullend; css/js/fonts komen uit de cache van de service worker (`/sw.js`),
+pagina's en je gegevens altijd van de server. Zonder internet zie je een nette offline-pagina.
+
+**Delen naar Woordvondst** (Android, na installeren): selecteer tekst in je e-reader of browser → Delen →
+*Woordvondst*. Eén woord opent direct het zoekresultaat; bij een zin tik je het woord aan dat je wilt bewaren, en de zin
+staat daarna al ingevuld als boekzin. Statische bestanden krijgen `?v=<hash>` in de URL, zodat een deploy meteen
+doorkomt. Iconen opnieuw maken: `powershell -File tools\make_icons.ps1`.
 
 ### Planning (FSRS)
 
@@ -71,7 +83,7 @@ curl -LO https://kaikki.org/nlwiktionary/raw-wiktextract-data.jsonl.gz
 flask --app woordvondst import-wiktionary raw-wiktextract-data.jsonl.gz     # ±20 s, vervangt het woordenboek
 ```
 
-Resultaat (dump okt 2026): **192.000 lemma's, 235.000 betekenissen, 686.000 zoekvormen**, database ±115 MB.
+Resultaat (dump okt 2026): **192.000 lemma's, 235.000 betekenissen, 686.000 zoekvormen**, `woordenboek.sqlite` ±115 MB.
 
 - **Verbogen vormen**: verwijspagina's (`dweepte` → `dwepen`, `ketterijen` → `ketterij`) en vervoegingstabellen worden
   zoekvormen. Een vorm kan naar meerdere lemma's wijzen (`gelaten` → *gelaten*, *gelaat*, *laten*).
@@ -82,7 +94,8 @@ Resultaat (dump okt 2026): **192.000 lemma's, 235.000 betekenissen, 686.000 zoek
   Constructies staan als `~ met …` (de tilde is het woord zelf).
 - **Ontbrekend**: zeldzame of oude woorden ontbreken soms of hebben alleen een synoniem als definitie ("Afvallige.").
   Dan maak je zelf een kaart of verduidelijk je de uitleg.
-- Je kaarten bewaren een eigen kopie van de definitie; een nieuwe import raakt ze niet.
+- Je kaarten bewaren een eigen kopie van de definitie; een nieuwe import raakt ze niet. Na een import worden kaarten
+  opnieuw aan hun betekenis gekoppeld via woord + oorspronkelijke brondefinitie (voor de voorbeeldzin en afleiders).
 - De handgeschreven demoset (`data/demo_dictionary.json`) wordt alleen gebruikt zolang er nog geen woordenboek is.
 
 ## Deploy op de VPS (Apache + certbot, systemd)
@@ -100,8 +113,9 @@ python3 -m venv /opt/woordvondst/venv
 ```
 
 **2. Code kopiëren**: `.\deploy\deploy.ps1` (vanaf Windows). Pakt de code in zonder `.venv`, `instance`, `.env` en
-`data/raw`, zet hem in `/opt/woordvondst/app` (vorige versie blijft als `app.old`), installeert dependencies en
-herstart de service.
+`data/raw`, maakt eerst een back-up, zet de code in `/opt/woordvondst/app` (vorige versie blijft als `app.old`),
+installeert dependencies, draait databasemigraties één keer met de service gestopt (`deploy/migrate.sh`) en start de
+service weer.
 
 **3. Configuratie** in `/etc/woordvondst.env` (rechten `600`, eigenaar root; systemd leest hem als root):
 
@@ -139,10 +153,13 @@ cd app && sudo -u woordvondst env $(cat /etc/woordvondst.env | xargs) ../venv/bi
 
 ## Back-ups
 
-- Automatisch: elke nacht om 03:15 een consistente, gecontroleerde kopie (`sqlite3 .backup` + `integrity_check`) als
-  `/opt/woordvondst/backups/woordvondst-JJJJ-MM-DD.sqlite.gz`; 14 dagen bewaard.
+- Automatisch: elke nacht om 03:15 een consistente, gecontroleerde kopie (`sqlite3 .backup` + `integrity_check`) van
+  je eigen gegevens als `/opt/woordvondst/backups/woordvondst-JJJJ-MM-DD.sqlite.gz` (±10 kB); 60 dagen bewaard.
+  Het woordenboek zit er niet in: dat bouw je opnieuw op met `import-wiktionary` (stap 5).
 - Handmatig: `sudo -u woordvondst /opt/woordvondst/app/deploy/backup.sh`
-- Naar je pc halen: `scp root@82.165.48.35:/opt/woordvondst/backups/woordvondst-2026-12-09.sqlite.gz .`
+- **Op de pc**: de geplande taak *Woordvondst back-ups ophalen* draait `deploy\pull-backups.ps1` elke dag om 12:30
+  (of zodra de pc aan is) en zet nieuwe back-ups in `D:\Backups\woordvondst` (log: `ophalen.log`). Handmatig:
+  `.\deploy\pull-backups.ps1`; taak opnieuw aanmaken: `.\deploy\pull-backups.ps1 -Install`.
 
 **Terugzetten**
 

@@ -10,7 +10,11 @@
            data-suggest="{{ url_for('main.api_suggest') }}" {% if not q %}autofocus{% endif %}>
   </div>
   <ul class="suggest" id="suggest" role="listbox" hidden></ul>
+  {% if zin %}<input type="hidden" name="zin" value="{{ zin }}">{% endif %}
 </form>
+{% set z = zin or none %}
+{% set v = q if zin else none %}
+{% if zin %}<blockquote class="quote shared-quote"><p data-highlight="{{ q }}">{{ zin }}</p></blockquote>{% endif %}
 
 {% if not q %}
   <div class="empty">
@@ -34,7 +38,7 @@
         {% for e in g.entries %}
           {% set is_saved = mine | selectattr('dict_entry_id', 'equalto', e.id) | list %}
           <li>
-            <a class="sense {% if is_saved %}is-saved{% endif %}" href="{{ url_for('main.save_entry', entry_id=e.id) }}">
+            <a class="sense {% if is_saved %}is-saved{% endif %}" href="{{ url_for('main.save_entry', entry_id=e.id, zin=z, vorm=v) }}">
               <span class="sense-meta">
                 {% if e.pos %}<span class="pos">{{ e.pos | pos }}</span>{% endif %}
                 {% for l in e.labels | jl %}<span class="label label-{{ l }}">{{ l }}</span>{% endfor %}
@@ -60,7 +64,7 @@
       <p class="empty-title">“{{ q }}” staat niet in het woordenboek</p>
       {% if suggestions %}
         <p class="muted">Bedoel je:</p>
-        <p class="chips">{% for s in suggestions %}<a class="chip" href="{{ url_for('main.lookup', q=s) }}">{{ s }}</a>{% endfor %}</p>
+        <p class="chips">{% for s in suggestions %}<a class="chip" href="{{ url_for('main.lookup', q=s, zin=z) }}">{{ s }}</a>{% endfor %}</p>
       {% endif %}
       {% set mine = saved.get(q|lower, []) %}
       {% for c in mine %}<p><a href="{{ url_for('main.card', card_id=c.id) }}">Je eigen kaart voor “{{ c.word }}” openen</a></p>{% endfor %}
@@ -68,7 +72,7 @@
   {% endif %}
 
   <div class="bottom-action">
-    <a class="btn {% if groups %}btn-ghost{% else %}btn-primary{% endif %} btn-block" href="{{ url_for('main.new_card', woord=q) }}">
+    <a class="btn {% if groups %}btn-ghost{% else %}btn-primary{% endif %} btn-block" href="{{ url_for('main.new_card', woord=q, zin=z, vorm=v) }}">
       Zelf een kaart maken voor “{{ q }}”
     </a>
   </div>

@@ -1,3 +1,4 @@
+import hashlib
 import os
 from datetime import timedelta
 from pathlib import Path
@@ -29,11 +30,26 @@ def create_app(test_config: dict | None = None) -> Flask:
     # Achter de Apache-proxy van Plesk: juiste schema en IP doorgeven.
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
-    from . import auth, cli, db, views
+    # Versie van de statische bestanden (hash van de inhoud): komt als ?v=… in elke static-URL, zodat een
+    # nieuwe deploy meteen doorkomt ondanks de lange cache, en de service worker weet wanneer hij moet verversen.
+    digest = hashlib.sha1()
+    for f in sorted(Path(app.static_folder).rglob("*")):
+        if f.is_file():
+            digest.update(f.relative_to(app.static_folder).as_posix().encode())
+            digest.update(f.read_bytes())
+    app.config["STATIC_VERSION"] = digest.hexdigest()[:10]
+
+    @app.url_defaults
+    def _static_version(endpoint, values):
+        if endpoint == "static" and "v" not in values:
+            values["v"] = app.config["STATIC_VERSION"]
+
+    from . import auth, cli, db, pwa, views
 
     app.teardown_appcontext(db.close_db)
     app.register_blueprint(auth.bp)
     app.register_blueprint(views.bp)
+    app.register_blueprint(pwa.bp)
     cli.register(app)
     app.before_request(auth.check_csrf)
     app.jinja_env.globals["csrf_token"] = auth.csrf_token

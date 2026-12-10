@@ -2,6 +2,7 @@ from flask import (Blueprint, abort, flash, jsonify, redirect, render_template, 
                    url_for)
 
 import random
+import re
 
 from . import level, srs
 from .auth import login_required
@@ -97,7 +98,8 @@ def lookup():
         own = db.execute("SELECT id, word FROM cards WHERE word_norm = ?", (norm(q),)).fetchall()
         if own and not groups:
             saved[norm(q)] = own
-    return render_template("lookup.html", q=q, groups=groups, suggestions=suggestions, saved=saved)
+    zin = request.args.get("zin", "").strip()[:600]   # meegegeven zin (gedeeld vanuit een e-reader)
+    return render_template("lookup.html", q=q, groups=groups, suggestions=suggestions, saved=saved, zin=zin)
 
 
 def suggest_list(q: str, limit: int = 8) -> list[str]:
@@ -113,6 +115,61 @@ def suggest_list(q: str, limit: int = 8) -> list[str]:
         (qn, qn + "￿", qn, limit),
     ).fetchall()
     return [r["lemma"] for r in rows if r["lemma"] and not r["lemma"].startswith("-") and not r["lemma"].endswith("-")]
+
+
+WORD_RE = re.compile(r"[^\W\d_][\w'’-]*[^\W\d_]|[^\W\d_]")
+QUOTES = "\"'“”‘’„‚«»‹›"
+
+
+def shared_passage(title: str, text: str, url: str) -> str:
+    """Gedeelde tekst opschonen: links eruit, aanhalingstekens eromheen weg. Sommige apps stoppen de
+    tekst in 'title' of 'url'; neem dan wat er is."""
+    raw = text or title or ""
+    if not raw and url and not re.match(r"https?://", url):
+        raw = url
+    raw = re.sub(r"https?://\S+", " ", raw)
+    raw = re.sub(r"\s+", " ", raw).strip()
+    # E-readers delen vaak: “citaat” — Boek, Auteur. Neem dan alleen het citaat.
+    if raw[:1] in "“„\"«":
+        end = max(raw.rfind(q) for q in "”\"»")
+        if end > 1:
+            raw = raw[1:end]
+    return raw.strip().strip(QUOTES + " ").strip()[:1200]
+
+
+def sentence_around(passage: str, start: int) -> str:
+    """De zin uit de passage waarin positie `start` valt."""
+    begin = max((m.end() for m in re.finditer(r"[.!?…]+[" + QUOTES + r")]*\s+", passage[:start])), default=0)
+    m = re.search(r"[.!?…]+[" + QUOTES + r")]*(\s|$)", passage[start:])
+    end = start + m.end() if m else len(passage)
+    return passage[begin:end].strip().strip(QUOTES + " ").strip() if (end - begin) <= 400 else \
+        passage[max(0, start - 150):start + 150].strip()
+
+
+@bp.route("/deel")
+@login_required
+def share():
+    """Doel van 'Delen' op Android: één woord -> opzoeken; een zin -> tik het woord aan dat je wilt bewaren."""
+    passage = shared_passage(request.args.get("title", ""), request.args.get("text", ""), request.args.get("url", ""))
+    tokens = list(WORD_RE.finditer(passage))
+    if not tokens:
+        flash("In de gedeelde tekst stond geen woord.")
+        return redirect(url_for("main.lookup"))
+    if len(tokens) == 1:
+        return redirect(url_for("main.lookup", q=tokens[0].group(0)))
+    db = get_db()
+    mine = {r[0] for r in db.execute("SELECT word_norm FROM cards")}
+    words, seen = [], set()
+    for t in tokens:
+        w = t.group(0)
+        if norm(w) in seen:
+            continue
+        seen.add(norm(w))
+        lemmas = find_lemmas(w)
+        words.append({"word": w, "zin": sentence_around(passage, t.start()),
+                      "saved": norm(w) in mine or any(ln in mine for ln in lemmas),
+                      "known": bool(lemmas)})
+    return render_template("share.html", passage=passage, words=words)
 
 
 @bp.route("/api/suggest")
@@ -139,6 +196,13 @@ def form_fields() -> dict:
         "sentence_form": f.get("sentence_form", "").strip(),
         "options": [o.strip() for o in f.getlist("option") if o.strip()],
     }
+
+
+def shared_sentence() -> dict:
+    """Boekzin uit de URL (na delen), met de vorm zoals die in de zin stond."""
+    zin = request.args.get("zin", "").strip()[:600]
+    vorm = request.args.get("vorm", "").strip()
+    return {"sentence": zin, "sentence_form": vorm if vorm and vorm in zin else ""}
 
 
 def forms_for(word_norm: str) -> list[str]:
@@ -173,7 +237,7 @@ def save_entry(entry_id):
 
     card = {
         "word": entry["lemma"], "pos": entry["pos"], "definition": entry["definition"],
-        "book": last_book(), "sentence": "", "sentence_form": "", "options": jload(entry["options"]),
+        "book": last_book(), **shared_sentence(), "options": jload(entry["options"]),
         "source_definition": entry["definition"], "source": entry["source"],
         "source_url": entry["source_url"], "labels": jload(entry["labels"]),
     }
@@ -200,7 +264,7 @@ def new_card():
             return redirect(url_for("main.card", card_id=card_id))
     else:
         card = {"word": request.args.get("woord", ""), "pos": "", "definition": "", "book": last_book(),
-                "sentence": "", "sentence_form": "", "options": [], "labels": []}
+                **shared_sentence(), "options": [], "labels": []}
     return render_template("card_form.html", mode="new", card=card, entry=None, existing=[],
                            same_sense=[], forms=[norm(card["word"])] if card["word"] else [])
 

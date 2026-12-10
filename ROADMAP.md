@@ -3,13 +3,19 @@
 Stand 9 december 2026: basisflow, WikiWoordenboek-import (192k lemma's), dagelijks level met XP/sterren en
 live op https://woorden.jellebol.nl.
 
+## Gedaan (10 december 2026)
+
+1. **Woord van de dag** — kwam vaak uit het level van dezelfde dag (net geoefend → in één keer geraden); nu liefst een
+   geoefend woord dat vandaag niet voorbijkwam. Eigen QWERTY-toetsenbord onderin i.p.v. het telefoontoetsenbord dat
+   het raster afdekte; woorden t/m 10 letters. *Nog checken met Jelle of dit was wat er misging.*
+2. **Back-ups buiten de VPS** — woordenboek in eigen bestand (`woordenboek.sqlite`); back-up van eigen gegevens ±10 kB,
+   60 dagen bewaard; de pc haalt ze dagelijks op naar `D:\Backups\woordvondst` (geplande taak).
+3. **Installeerbaar als app (PWA)** — manifest, iconen, service worker, offline-pagina; delen naar Woordvondst
+   (`/deel`) met de zin mee naar het bewaarscherm. Statische bestanden met versie in de URL.
+
 ## Eerst oppakken
 
-1. **Woord van de dag repareren** — werkt niet goed (details nog te bepalen: geaccepteerde woorden, kleuren, invoer op mobiel?).
-2. **Back-ups buiten de VPS** — back-ups staan nu alleen op dezelfde server. Wekelijks een kopie naar de pc.
-   Woordenboek naar een apart SQLite-bestand, zodat een back-up van eigen woorden/voortgang < 1 MB is i.p.v. 35 MB.
-3. **Installeerbaar als app (PWA)** — icoon op beginscherm, schermvullend, sneller openen. Op Android tekst
-   **delen naar Woordvondst** vanuit e-reader/browser (Web Share Target) → direct het bewaarscherm.
+- Nog leeg: kies uit de lijsten hieronder.
 
 ## Studie-ervaring
 

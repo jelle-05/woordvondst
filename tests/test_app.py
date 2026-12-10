@@ -110,6 +110,55 @@ def test_manual_card(client):
     assert "zwerk" in client.get("/woorden").get_data(as_text=True)
 
 
+def test_pwa_public_and_versioned(app, client):
+    anon = app.test_client()
+    m = anon.get("/manifest.webmanifest")
+    assert m.status_code == 200 and m.mimetype == "application/manifest+json"
+    data = m.get_json()
+    assert data["display"] == "standalone" and data["share_target"]["action"] == "/deel"
+    for icon in data["icons"]:
+        assert anon.get(icon["src"]).status_code == 200
+    sw = anon.get("/sw.js")
+    assert sw.status_code == 200 and sw.mimetype == "text/javascript"
+    version = app.config["STATIC_VERSION"]
+    body = sw.get_data(as_text=True)
+    assert version in body and f"/static/css/app.css?v={version}" in body and "/static/fonts/poppins-400.woff2\"" in body
+    assert anon.get("/offline").status_code == 200
+    html = client.get("/zoek").get_data(as_text=True)
+    assert f"app.css?v={version}" in html and 'rel="manifest"' in html
+
+
+def test_share_single_word_and_sentence(client):
+    r = client.get("/deel?text=%E2%80%9Cketterijen%E2%80%9D")
+    assert r.status_code == 302 and "/zoek?q=ketterijen" in r.headers["Location"]
+
+    text = "Hij las het boek. Zij werden van ketterijen beschuldigd door de kerk! https://example.org/x"
+    html = client.get("/deel", query_string={"text": text, "title": "Mijn boek"}).get_data(as_text=True)
+    assert "Welk woord wil je bewaren" in html and "example.org" not in html
+    link = re.search(r'href="(/zoek\?q=ketterijen[^"]*)"', html).group(1).replace("&amp;", "&")
+    assert "zin=Zij+werden+van+ketterijen+beschuldigd+door+de+kerk" in link
+
+    page = client.get(link).get_data(as_text=True)
+    save = re.search(r'href="(/bewaar/\d+\?[^"]*)"', page).group(1).replace("&amp;", "&")
+    assert "vorm=ketterijen" in save
+    form = client.get(save).get_data(as_text=True)
+    assert "Zij werden van ketterijen beschuldigd door de kerk!</textarea>" in form
+    assert 'name="sentence_form" value="ketterijen"' in form
+
+
+def test_shared_passage_strips_attribution():
+    from woordvondst.views import shared_passage
+    assert shared_passage("", "“Hij zweeg. Ze knikte.” — De avonden, Reve https://x.nl/a", "") == "Hij zweeg. Ze knikte."
+    assert shared_passage("Titel", "", "") == "Titel"
+
+
+def test_sentence_around():
+    from woordvondst.views import sentence_around
+    p = "Eerste zin. Tweede zin met woord? Derde."
+    assert sentence_around(p, p.index("woord")) == "Tweede zin met woord?"
+    assert sentence_around(p, 0) == "Eerste zin."
+
+
 OLD_LAYOUT = """
 CREATE TABLE dict_entries (id INTEGER PRIMARY KEY, lemma TEXT NOT NULL, lemma_norm TEXT NOT NULL,
     pos TEXT NOT NULL DEFAULT '', sense_no INTEGER NOT NULL DEFAULT 1, definition TEXT NOT NULL,
